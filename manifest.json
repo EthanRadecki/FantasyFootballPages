@@ -1,0 +1,1485 @@
+{
+ "exported_at": "2026-12-03T23:14:11+00:00",
+ "league": "Preach (ESPN 9954376)",
+ "tables": {
+  "canonical/adp": {
+   "rows": 2918,
+   "columns": {
+    "season": "int64",
+    "source": "str",
+    "rank": "int64",
+    "player_name": "str",
+    "pro_team": "str",
+    "position": "str",
+    "adp": "float64",
+    "player_id": "Int64"
+   }
+  },
+  "canonical/draft_picks": {
+   "rows": 1584,
+   "columns": {
+    "season": "int64",
+    "overall_pick": "int64",
+    "round": "int64",
+    "round_pick": "int64",
+    "team_id": "int64",
+    "player_id": "int64",
+    "keeper": "bool",
+    "bid_amount": "int64",
+    "manager_key": "str",
+    "espn_overall_pick": "int64",
+    "espn_round_pick": "int64",
+    "espn_manager_key": "str",
+    "draft_slot": "int64"
+   }
+  },
+  "canonical/future_matchups": {
+   "rows": 28,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "matchup_period": "int64",
+    "game_id": "int64",
+    "team_id": "int64",
+    "opponent_team_id": "Int64",
+    "manager_key": "str",
+    "opponent_manager_key": "str"
+   }
+  },
+  "canonical/lineups": {
+   "rows": 26627,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "team_id": "int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "slot": "str",
+    "started": "bool",
+    "points": "float64",
+    "manager_key": "str"
+   }
+  },
+  "canonical/managers": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "espn_name": "str"
+   }
+  },
+  "canonical/matchups": {
+   "rows": 1627,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "matchup_period": "int64",
+    "game_id": "int64",
+    "team_id": "int64",
+    "opponent_team_id": "Int64",
+    "points": "float64",
+    "opponent_points": "float64",
+    "result": "str",
+    "score_tied": "bool",
+    "tier": "str",
+    "is_bye": "bool",
+    "is_playoff_week": "bool",
+    "period_weeks": "int64",
+    "first_week": "int64",
+    "points_total": "float64",
+    "opponent_points_total": "float64",
+    "manager_key": "str",
+    "opponent_manager_key": "str"
+   }
+  },
+  "canonical/player_seasons": {
+   "rows": 2600,
+   "columns": {
+    "season": "int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str"
+   }
+  },
+  "canonical/player_stats": {
+   "rows": 7734,
+   "columns": {
+    "season": "int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "pro_team_id": "int64",
+    "pool_status": "str",
+    "on_team_id": "int64",
+    "percent_owned": "float64",
+    "pool_rank": "int64",
+    "total_points": "float64",
+    "avg_points": "float64",
+    "games": "int64"
+   }
+  },
+  "canonical/players": {
+   "rows": 856,
+   "columns": {
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str"
+   }
+  },
+  "canonical/pro_games": {
+   "rows": 544,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "pro_team_id": "int64",
+    "opponent_pro_team_id": "int64",
+    "home": "bool"
+   }
+  },
+  "canonical/pro_teams": {
+   "rows": 33,
+   "columns": {
+    "season": "int64",
+    "pro_team_id": "int64",
+    "abbrev": "str",
+    "bye_week": "int64"
+   }
+  },
+  "canonical/projections": {
+   "rows": 1066,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "source": "str",
+    "team_id": "Int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "pro_team_id": "int64",
+    "slot": "str",
+    "pool_status": "str",
+    "percent_owned": "float64",
+    "projected_points": "float64",
+    "manager_key": "str"
+   }
+  },
+  "canonical/seasons": {
+   "rows": 7,
+   "columns": {
+    "season": "int64",
+    "team_count": "int64",
+    "regular_season_periods": "int64",
+    "playoff_team_count": "int64",
+    "final_scoring_period": "int64",
+    "faab_enabled": "bool",
+    "faab_budget": "float64",
+    "is_active": "bool"
+   }
+  },
+  "canonical/teams": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "team_id": "int64",
+    "manager_key": "str",
+    "co_owner_keys": "object",
+    "team_name": "str",
+    "abbrev": "str",
+    "logo_url": "str",
+    "final_rank": "int64",
+    "playoff_seed": "int64",
+    "division_id": "int64",
+    "division_name": "str"
+   }
+  },
+  "canonical/transactions": {
+   "rows": 20032,
+   "columns": {
+    "season": "int64",
+    "scoring_period": "int64",
+    "transaction_id": "str",
+    "item_index": "int64",
+    "type": "str",
+    "status": "str",
+    "item_type": "str",
+    "player_id": "int64",
+    "from_team_id": "int64",
+    "to_team_id": "int64",
+    "team_id": "int64",
+    "bid_amount": "int64",
+    "proposed_at_ms": "int64",
+    "related_transaction_id": "str",
+    "source": "str",
+    "manager_key": "str"
+   }
+  },
+  "analysis/attribution_coefficients": {
+   "rows": 5,
+   "columns": {
+    "factor": "str",
+    "coef": "float64",
+    "std_coef": "float64",
+    "p_value": "float64"
+   }
+  },
+  "analysis/attribution_factors": {
+   "rows": 85,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "win_pct": "float64",
+    "draft_value": "float64",
+    "waiver_value": "float64",
+    "lineup_value": "float64",
+    "trade_value": "float64",
+    "schedule_luck": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/attribution_fit": {
+   "rows": 1,
+   "columns": {
+    "n": "int64",
+    "r2": "float64",
+    "adj_r2": "float64",
+    "intercept": "float64",
+    "league_intercept": "float64",
+    "all_significant": "bool"
+   }
+  },
+  "analysis/attribution_managers": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "seasons": "int64",
+    "win_pct": "float64",
+    "draft": "float64",
+    "waiver": "float64",
+    "lineup": "float64",
+    "trade": "float64",
+    "luck": "float64",
+    "predicted": "float64",
+    "residual": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/best_weeks": {
+   "rows": 10449,
+   "columns": {
+    "manager_key": "str",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "season": "int64",
+    "week": "int64",
+    "points": "float64"
+   }
+  },
+  "analysis/box_scores": {
+   "rows": 23257,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "team_id": "int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "slot": "str",
+    "started": "bool",
+    "points": "float64",
+    "manager_key": "str",
+    "role": "str",
+    "order": "int64"
+   }
+  },
+  "analysis/conference_managers": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "games": "int64",
+    "win_pct": "float64",
+    "conference": "str",
+    "pf_per_game": "float64",
+    "pa_per_game": "float64",
+    "margin": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/conference_seasons": {
+   "rows": 14,
+   "columns": {
+    "season": "int64",
+    "conference": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "games": "int64",
+    "win_pct": "float64"
+   }
+  },
+  "analysis/conference_summary": {
+   "rows": 2,
+   "columns": {
+    "conference": "str",
+    "titles": "int64",
+    "title_games": "int64",
+    "playoff_trips": "int64",
+    "wins_regular": "int64",
+    "wins_playoff": "int64",
+    "pf_per_game": "float64"
+   }
+  },
+  "analysis/draft_archetype_matches": {
+   "rows": 42,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "cluster": "int64",
+    "dist_to_nearest": "float64",
+    "margin_over_2nd": "float64",
+    "rank": "int64",
+    "comp_season": "int64",
+    "comp_manager_key": "str",
+    "comp_cluster": "int64",
+    "comp_dist": "float64"
+   }
+  },
+  "analysis/draft_archetype_stats": {
+   "rows": 1,
+   "columns": {
+    "k": "int64",
+    "n_observations": "int64",
+    "n_managers": "int64",
+    "n_multi_cluster": "int64",
+    "win_pct_p": "float64",
+    "ppg_p": "float64",
+    "silhouette_pca": "float64",
+    "silhouette_raw": "float64",
+    "pca_components": "int64",
+    "pca_variance": "float64",
+    "silhouette_k3_gmm": "float64",
+    "bootstrap_mean_ari": "float64",
+    "bootstrap_std_ari": "float64",
+    "bootstrap_p5": "float64",
+    "bootstrap_p95": "float64",
+    "fill_notes": "str"
+   }
+  },
+  "analysis/draft_archetypes": {
+   "rows": 4,
+   "columns": {
+    "cluster": "int64",
+    "n": "int64",
+    "center_early_rb_pct": "float64",
+    "center_early_wr_pct": "float64",
+    "center_rb_wr_balance": "float64",
+    "center_positional_diversity": "float64",
+    "center_same_position_run_rate": "float64",
+    "center_draft_conviction": "float64",
+    "center_qb_patience": "float64",
+    "center_te_patience": "float64",
+    "center_k_patience": "float64",
+    "center_dst_patience": "float64",
+    "win_pct": "float64",
+    "ppg": "float64",
+    "surplus": "float64"
+   }
+  },
+  "analysis/draft_baselines": {
+   "rows": 28,
+   "columns": {
+    "season": "int64",
+    "position": "str",
+    "baseline": "float64"
+   }
+  },
+  "analysis/draft_board": {
+   "rows": 1584,
+   "columns": {
+    "season": "int64",
+    "round": "int64",
+    "overall_pick": "int64",
+    "draft_slot": "int64",
+    "manager_key": "str",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "ppg": "float64",
+    "games": "int64"
+   }
+  },
+  "analysis/draft_career_grades": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "weighted_total": "float64",
+    "total_weight": "float64",
+    "total_picks": "int64",
+    "seasons": "int64",
+    "hidden": "bool",
+    "avg_surplus": "float64",
+    "rank": "Int64"
+   }
+  },
+  "analysis/draft_fingerprint_career": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "early_rb_pct": "float64",
+    "early_wr_pct": "float64",
+    "rb_wr_balance": "float64",
+    "positional_diversity": "float64",
+    "positional_concentration": "float64",
+    "same_position_run_rate": "float64",
+    "qb_patience": "float64",
+    "first_qb_pick": "float64",
+    "first_qb_round": "float64",
+    "first_qb_order": "float64",
+    "te_patience": "float64",
+    "first_te_pick": "float64",
+    "first_te_round": "float64",
+    "first_te_order": "float64",
+    "k_patience": "float64",
+    "first_k_pick": "float64",
+    "first_k_round": "float64",
+    "first_k_order": "float64",
+    "dst_patience": "float64",
+    "first_dst_pick": "float64",
+    "first_dst_round": "float64",
+    "first_dst_order": "float64",
+    "avg_adp_deviation": "float64",
+    "reach_tendency": "float64",
+    "value_hunting": "float64",
+    "draft_conviction": "float64",
+    "adp_independence": "float64",
+    "rb_adp_deviation": "float64",
+    "wr_adp_deviation": "float64",
+    "qb_adp_deviation": "float64",
+    "te_adp_deviation": "float64",
+    "k_adp_deviation": "float64",
+    "dst_adp_deviation": "float64",
+    "draft_adaptability": "float64",
+    "n_seasons": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/draft_fingerprint_seasons": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "early_rb_pct": "float64",
+    "early_wr_pct": "float64",
+    "rb_wr_balance": "float64",
+    "positional_diversity": "float64",
+    "positional_concentration": "float64",
+    "same_position_run_rate": "float64",
+    "qb_patience": "float64",
+    "first_qb_pick": "int64",
+    "first_qb_round": "int64",
+    "first_qb_order": "float64",
+    "te_patience": "float64",
+    "first_te_pick": "int64",
+    "first_te_round": "int64",
+    "first_te_order": "float64",
+    "k_patience": "float64",
+    "first_k_pick": "int64",
+    "first_k_round": "int64",
+    "first_k_order": "float64",
+    "dst_patience": "float64",
+    "first_dst_pick": "int64",
+    "first_dst_round": "int64",
+    "first_dst_order": "float64",
+    "avg_adp_deviation": "float64",
+    "reach_tendency": "float64",
+    "value_hunting": "float64",
+    "draft_conviction": "float64",
+    "adp_independence": "float64",
+    "rb_adp_deviation": "float64",
+    "wr_adp_deviation": "float64",
+    "qb_adp_deviation": "float64",
+    "te_adp_deviation": "float64",
+    "k_adp_deviation": "float64",
+    "dst_adp_deviation": "float64",
+    "live": "bool",
+    "hidden": "bool"
+   }
+  },
+  "analysis/draft_heatmap": {
+   "rows": 978,
+   "columns": {
+    "manager_key": "str",
+    "round": "int64",
+    "draft_slot": "int64",
+    "avg_surplus": "float64",
+    "n_seasons": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/draft_hit_thresholds": {
+   "rows": 28,
+   "columns": {
+    "season": "int64",
+    "position": "str",
+    "cutoff": "float64",
+    "pos_avg": "float64"
+   }
+  },
+  "analysis/draft_hits": {
+   "rows": 1179,
+   "columns": {
+    "season": "int64",
+    "overall_pick": "int64",
+    "round": "int64",
+    "round_pick": "int64",
+    "team_id": "int64",
+    "player_id": "int64",
+    "keeper": "bool",
+    "bid_amount": "int64",
+    "manager_key": "str",
+    "espn_overall_pick": "int64",
+    "espn_round_pick": "int64",
+    "espn_manager_key": "str",
+    "draft_slot": "int64",
+    "player_name": "str",
+    "position": "str",
+    "ppg": "float64",
+    "games": "int64",
+    "cutoff": "float64",
+    "pos_avg": "float64",
+    "hit": "bool",
+    "pts_above_avg": "float64",
+    "tier": "str",
+    "hidden": "bool"
+   }
+  },
+  "analysis/draft_profile_career": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "early_rb_pct": "float64",
+    "early_wr_pct": "float64",
+    "rb_wr_balance": "float64",
+    "positional_diversity": "float64",
+    "positional_concentration": "float64",
+    "same_position_run_rate": "float64",
+    "qb_patience": "float64",
+    "first_qb_pick": "float64",
+    "first_qb_round": "float64",
+    "first_qb_order": "float64",
+    "te_patience": "float64",
+    "first_te_pick": "float64",
+    "first_te_round": "float64",
+    "first_te_order": "float64",
+    "k_patience": "float64",
+    "first_k_pick": "float64",
+    "first_k_round": "float64",
+    "first_k_order": "float64",
+    "dst_patience": "float64",
+    "first_dst_pick": "float64",
+    "first_dst_round": "float64",
+    "first_dst_order": "float64",
+    "avg_adp_deviation": "float64",
+    "reach_tendency": "float64",
+    "value_hunting": "float64",
+    "draft_conviction": "float64",
+    "adp_independence": "float64",
+    "rb_adp_deviation": "float64",
+    "wr_adp_deviation": "float64",
+    "qb_adp_deviation": "float64",
+    "te_adp_deviation": "float64",
+    "k_adp_deviation": "float64",
+    "dst_adp_deviation": "float64",
+    "draft_adaptability": "float64",
+    "n_seasons": "int64",
+    "hidden": "bool",
+    "win_pct": "float64",
+    "ppg": "float64",
+    "surplus": "float64",
+    "norm_early_rb_pct": "float64",
+    "norm_early_wr_pct": "float64",
+    "norm_rb_wr_balance": "float64",
+    "norm_positional_diversity": "float64",
+    "norm_same_position_run_rate": "float64",
+    "norm_draft_conviction": "float64",
+    "norm_qb_patience": "float64",
+    "norm_te_patience": "float64",
+    "norm_k_patience": "float64",
+    "norm_dst_patience": "float64"
+   }
+  },
+  "analysis/draft_profile_seasons": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "early_rb_pct": "float64",
+    "early_wr_pct": "float64",
+    "rb_wr_balance": "float64",
+    "positional_diversity": "float64",
+    "positional_concentration": "float64",
+    "same_position_run_rate": "float64",
+    "qb_patience": "float64",
+    "first_qb_pick": "int64",
+    "first_qb_round": "int64",
+    "first_qb_order": "float64",
+    "te_patience": "float64",
+    "first_te_pick": "int64",
+    "first_te_round": "int64",
+    "first_te_order": "float64",
+    "k_patience": "float64",
+    "first_k_pick": "int64",
+    "first_k_round": "int64",
+    "first_k_order": "float64",
+    "dst_patience": "float64",
+    "first_dst_pick": "int64",
+    "first_dst_round": "int64",
+    "first_dst_order": "float64",
+    "avg_adp_deviation": "float64",
+    "reach_tendency": "float64",
+    "value_hunting": "float64",
+    "draft_conviction": "float64",
+    "adp_independence": "float64",
+    "rb_adp_deviation": "float64",
+    "wr_adp_deviation": "float64",
+    "qb_adp_deviation": "float64",
+    "te_adp_deviation": "float64",
+    "k_adp_deviation": "float64",
+    "dst_adp_deviation": "float64",
+    "live": "bool",
+    "hidden": "bool",
+    "k_adp_deviation_filled": "bool",
+    "dst_adp_deviation_filled": "bool",
+    "win_pct": "float64",
+    "ppg": "float64",
+    "surplus": "float64",
+    "norm_early_rb_pct": "float64",
+    "norm_early_wr_pct": "float64",
+    "norm_rb_wr_balance": "float64",
+    "norm_positional_diversity": "float64",
+    "norm_same_position_run_rate": "float64",
+    "norm_draft_conviction": "float64",
+    "norm_qb_patience": "float64",
+    "norm_te_patience": "float64",
+    "norm_k_patience": "float64",
+    "norm_dst_patience": "float64",
+    "cluster": "Int64"
+   }
+  },
+  "analysis/draft_season_grades": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "draft_grade": "float64",
+    "total_weight": "float64",
+    "total_picks": "int64",
+    "picks_with_data": "int64",
+    "hidden": "bool",
+    "season_rank": "Int64"
+   }
+  },
+  "analysis/draft_slot_managers": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "draft_slot": "Int64",
+    "manager_key": "str",
+    "is_live": "bool",
+    "hidden": "bool"
+   }
+  },
+  "analysis/draft_slot_results": {
+   "rows": 15,
+   "columns": {
+    "draft_slot": "int64",
+    "seasons": "int64",
+    "playoff_rate": "float64",
+    "champion_rate": "float64",
+    "pf_per_game": "float64",
+    "dominance": "float64",
+    "expected_dominance": "float64",
+    "over_under": "float64"
+   }
+  },
+  "analysis/draft_starter_counts": {
+   "rows": 28,
+   "columns": {
+    "season": "int64",
+    "position": "str",
+    "starters": "float64",
+    "baseline_n": "int64",
+    "hit_n": "int64"
+   }
+  },
+  "analysis/draft_surplus": {
+   "rows": 1373,
+   "columns": {
+    "season": "int64",
+    "overall_pick": "int64",
+    "round": "int64",
+    "round_pick": "int64",
+    "team_id": "int64",
+    "player_id": "int64",
+    "keeper": "bool",
+    "bid_amount": "int64",
+    "manager_key": "str",
+    "espn_overall_pick": "int64",
+    "espn_round_pick": "int64",
+    "espn_manager_key": "str",
+    "draft_slot": "int64",
+    "player_name": "str",
+    "position": "str",
+    "hidden": "bool",
+    "ppg": "float64",
+    "games": "int64",
+    "baseline": "float64",
+    "prv": "float64",
+    "expected_prv": "float64",
+    "n_comps": "int64",
+    "surplus": "float64",
+    "actual_prv": "float64",
+    "zeroed": "bool",
+    "live": "bool",
+    "weight": "float64",
+    "surplus_wtd": "float64"
+   }
+  },
+  "analysis/dst_flipped_games": {
+   "rows": 106,
+   "columns": {
+    "manager_key": "str",
+    "season": "int64",
+    "week": "int64",
+    "label": "str",
+    "opponent": "str",
+    "my_score": "float64",
+    "opp_score": "float64",
+    "my_adj": "float64",
+    "opp_adj": "float64",
+    "direction": "str"
+   }
+  },
+  "analysis/dst_games": {
+   "rows": 708,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "is_regular": "bool",
+    "manager_a": "str",
+    "manager_b": "str",
+    "score_a": "float64",
+    "score_b": "float64",
+    "pos_a": "float64",
+    "pos_b": "float64",
+    "adj_a": "float64",
+    "adj_b": "float64",
+    "actual_winner": "str",
+    "adj_winner": "str",
+    "flipped": "bool",
+    "label": "str"
+   }
+  },
+  "analysis/dst_managers": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "games": "int64",
+    "actual_w": "int64",
+    "actual_l": "int64",
+    "adj_w": "int64",
+    "adj_l": "int64",
+    "flipped": "int64",
+    "dst_ppg": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/dst_season_playoffs": {
+   "rows": 6,
+   "columns": {
+    "season": "int64",
+    "actual_field": "str",
+    "adj_field": "str",
+    "gained": "str",
+    "lost": "str",
+    "playoff_flips": "str",
+    "actual_champion": "str",
+    "champion_changed": "bool",
+    "champion_eliminated_round": "str"
+   }
+  },
+  "analysis/forfeited_weeks": {
+   "rows": 1,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "manager_key": "str"
+   }
+  },
+  "analysis/franchise_leaders": {
+   "rows": 3912,
+   "columns": {
+    "manager_key": "str",
+    "player_id": "int64",
+    "season": "int64",
+    "weeks_rostered": "int64",
+    "position": "str",
+    "games_played": "int64",
+    "total_points": "float64",
+    "player_name": "str"
+   }
+  },
+  "analysis/games": {
+   "rows": 708,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "game_id": "int64",
+    "week_label": "str",
+    "weeks": "int64",
+    "first_week": "int64",
+    "team_a_total": "float64",
+    "team_b_total": "float64",
+    "is_playoff": "bool",
+    "team_a_key": "str",
+    "team_a_id": "int64",
+    "team_a_name": "str",
+    "team_a_points": "float64",
+    "team_a_result": "str",
+    "team_b_key": "str",
+    "team_b_id": "int64",
+    "team_b_name": "str",
+    "team_b_points": "float64",
+    "team_b_result": "str",
+    "margin": "float64",
+    "combined": "float64"
+   }
+  },
+  "analysis/gauntlet_champions": {
+   "rows": 6,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "n": "int64",
+    "start_week": "int64",
+    "raw_pts": "float64",
+    "raw_dom": "float64",
+    "raw_streak": "float64",
+    "s_pts": "float64",
+    "s_dom": "float64",
+    "s_streak": "float64",
+    "gs": "float64",
+    "rank": "int64",
+    "total": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/gauntlet_window_games": {
+   "rows": 4004,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "n": "int64",
+    "start_week": "int64",
+    "week": "int64",
+    "week_label": "str",
+    "opponent_key": "str",
+    "own_score": "float64",
+    "opp_score": "float64",
+    "margin": "float64",
+    "opp_dom": "float64",
+    "opp_surge": "float64"
+   }
+  },
+  "analysis/gauntlet_windows": {
+   "rows": 1157,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "n": "int64",
+    "start_week": "int64",
+    "raw_pts": "float64",
+    "raw_dom": "float64",
+    "raw_streak": "float64",
+    "s_pts": "float64",
+    "s_dom": "float64",
+    "s_streak": "float64",
+    "gs": "float64",
+    "rank": "int64",
+    "total": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/head_to_head": {
+   "rows": 230,
+   "columns": {
+    "manager_key": "str",
+    "opponent_key": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "games": "int64",
+    "win_pct": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/lineup_blunders": {
+   "rows": 10,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "team_id": "int64",
+    "manager_key": "str",
+    "opponent_manager_key": "str",
+    "points": "float64",
+    "opponent_points": "float64",
+    "result": "str",
+    "tier": "str",
+    "is_playoff_week": "bool",
+    "actual_points": "float64",
+    "optimal_points": "float64",
+    "efficiency_gap": "float64",
+    "would_have_won": "bool",
+    "missed_win": "bool",
+    "forfeited": "bool",
+    "neglected": "bool",
+    "bench_depth": "float64",
+    "excluded": "bool"
+   }
+  },
+  "analysis/lineup_efficiency": {
+   "rows": 1416,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "team_id": "int64",
+    "manager_key": "str",
+    "opponent_manager_key": "str",
+    "points": "float64",
+    "opponent_points": "float64",
+    "result": "str",
+    "tier": "str",
+    "is_playoff_week": "bool",
+    "actual_points": "float64",
+    "optimal_points": "float64",
+    "efficiency_gap": "float64",
+    "would_have_won": "bool",
+    "missed_win": "bool",
+    "forfeited": "bool",
+    "neglected": "bool",
+    "bench_depth": "float64",
+    "excluded": "bool"
+   }
+  },
+  "analysis/manager_seasons": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "team_id": "int64",
+    "team_name": "str",
+    "division_id": "int64",
+    "division_name": "str",
+    "conference": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "games": "int64",
+    "win_pct": "float64",
+    "points_for": "float64",
+    "points_against": "float64",
+    "pf_per_game": "float64",
+    "pa_per_game": "float64",
+    "point_diff_per_game": "float64",
+    "pf_rank": "Int64",
+    "pa_rank": "Int64",
+    "luck_rating": "Int64",
+    "dominance": "float64",
+    "pa_z": "float64",
+    "final_rank": "Int64",
+    "playoff_seed": "int64",
+    "made_playoffs": "boolean",
+    "champion_appearance": "boolean",
+    "champion": "boolean",
+    "draft_slot": "Int64",
+    "is_live": "bool",
+    "hidden": "bool"
+   }
+  },
+  "analysis/playoff_odds": {
+   "rows": 1343,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "manager_key": "str",
+    "odds": "float64",
+    "method": "str",
+    "cutoff": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/position_acquisition": {
+   "rows": 102,
+   "columns": {
+    "position": "str",
+    "manager_key": "str",
+    "drafted": "float64",
+    "waiver": "float64",
+    "traded": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/position_baseline": {
+   "rows": 684,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "position": "str",
+    "pos_mean": "float64",
+    "pos_std": "float64"
+   }
+  },
+  "analysis/position_career": {
+   "rows": 16,
+   "columns": {
+    "manager_key": "str",
+    "QB_avg": "float64",
+    "RB_avg": "float64",
+    "WR_avg": "float64",
+    "TE_avg": "float64",
+    "K_avg": "float64",
+    "D/ST_avg": "float64",
+    "QB_sd": "float64",
+    "RB_sd": "float64",
+    "WR_sd": "float64",
+    "TE_sd": "float64",
+    "K_sd": "float64",
+    "D/ST_sd": "float64",
+    "win_pct": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/position_coefficients": {
+   "rows": 6,
+   "columns": {
+    "position": "str",
+    "coef": "float64",
+    "std_coef": "float64",
+    "p_value": "float64",
+    "corr": "float64"
+   }
+  },
+  "analysis/position_consistency": {
+   "rows": 6,
+   "columns": {
+    "position": "str",
+    "avg_cv": "float64",
+    "sample": "int64"
+   }
+  },
+  "analysis/position_correlation": {
+   "rows": 6,
+   "columns": {
+    "position": "str",
+    "ppg_r": "float64",
+    "ppg_r2": "float64",
+    "ppg_slope": "float64",
+    "ppg_intercept": "float64",
+    "ppg_n": "int64",
+    "round_r": "float64",
+    "round_r2": "float64",
+    "round_slope": "float64",
+    "round_intercept": "float64",
+    "round_n": "int64"
+   }
+  },
+  "analysis/position_correlation_points": {
+   "rows": 594,
+   "columns": {
+    "position": "str",
+    "season": "int64",
+    "manager_key": "str",
+    "win_pct": "float64",
+    "ppg": "float64",
+    "drafted_round": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/position_draft_capital": {
+   "rows": 672,
+   "columns": {
+    "position": "str",
+    "manager_key": "str",
+    "season": "int64",
+    "round": "str",
+    "career_avg_round": "float64",
+    "years_drafted": "int64",
+    "years_streamed": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/position_draft_order": {
+   "rows": 84,
+   "columns": {
+    "position": "str",
+    "order": "int64",
+    "ppg": "float64",
+    "weeks": "int64"
+   }
+  },
+  "analysis/position_draft_order_box": {
+   "rows": 84,
+   "columns": {
+    "position": "str",
+    "order": "int64",
+    "min": "float64",
+    "q1": "float64",
+    "median": "float64",
+    "q3": "float64",
+    "max": "float64",
+    "n": "int64"
+   }
+  },
+  "analysis/position_draft_vs_waiver": {
+   "rows": 50,
+   "columns": {
+    "position": "str",
+    "round": "int64",
+    "ppg": "float64",
+    "weeks": "int64",
+    "overall_drafted_ppg": "float64",
+    "overall_drafted_weeks": "int64",
+    "waiver_ppg": "float64",
+    "waiver_weeks": "int64",
+    "nth_pick": "int64"
+   }
+  },
+  "analysis/position_fit": {
+   "rows": 1,
+   "columns": {
+    "n": "int64",
+    "r2": "float64"
+   }
+  },
+  "analysis/position_flip_rates": {
+   "rows": 6,
+   "columns": {
+    "position": "str",
+    "flips": "int64",
+    "total": "int64",
+    "pct": "float64"
+   }
+  },
+  "analysis/position_net_impact": {
+   "rows": 96,
+   "columns": {
+    "position": "str",
+    "manager_key": "str",
+    "gained": "int64",
+    "lost": "int64",
+    "net": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/position_season_flips": {
+   "rows": 42,
+   "columns": {
+    "position": "str",
+    "season": "int64",
+    "pct": "float64"
+   }
+  },
+  "analysis/projected_lineups": {
+   "rows": 252,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "team_id": "int64",
+    "manager_key": "str",
+    "slot": "str",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "projected_points": "float64",
+    "source": "str"
+   }
+  },
+  "analysis/projected_sos": {
+   "rows": 14,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "start_week": "int64",
+    "weeks_counted": "int64",
+    "own_avg_proj_ppg": "float64",
+    "sos_avg_opp_ppg": "float64",
+    "sos_rank": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/projected_team_weeks": {
+   "rows": 28,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "manager_key": "str",
+    "proj_points": "float64"
+   }
+  },
+  "analysis/quarterly_coefficients": {
+   "rows": 4,
+   "columns": {
+    "quarter": "str",
+    "weeks": "str",
+    "coef": "float64",
+    "p_value": "float64",
+    "odds_ratio": "float64",
+    "corr": "float64"
+   }
+  },
+  "analysis/quarterly_fit": {
+   "rows": 1,
+   "columns": {
+    "n": "int64",
+    "auc": "float64"
+   }
+  },
+  "analysis/rivalries": {
+   "rows": 115,
+   "columns": {
+    "manager_key": "str",
+    "opponent_key": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "games": "int64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/roster_stints": {
+   "rows": 4440,
+   "columns": {
+    "manager_key": "str",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "season": "int64",
+    "start": "int64",
+    "end": "int64",
+    "started": "str",
+    "hidden": "bool"
+   }
+  },
+  "analysis/schedule_luck": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "games": "int64",
+    "actual_wins": "float64",
+    "expected_wins": "float64",
+    "schedule_luck": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/schedule_swap": {
+   "rows": 1302,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "schedule_key": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "games": "int64",
+    "pct": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/schedule_swap_summary": {
+   "rows": 99,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "wins": "int64",
+    "losses": "int64",
+    "ties": "int64",
+    "pct": "float64",
+    "avg_alt_pct": "float64",
+    "wins_gained": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/trade_explorer": {
+   "rows": 365,
+   "columns": {
+    "group_id": "int64",
+    "season": "int64",
+    "scoring_period": "int64",
+    "multi": "bool",
+    "positions": "str",
+    "manager_key": "str",
+    "got": "str",
+    "gave": "str",
+    "trade_grade": "float64",
+    "realized_gains": "float64",
+    "fit_score": "float64",
+    "necessity_per_week": "float64",
+    "QUAD": "float64"
+   }
+  },
+  "analysis/trade_items": {
+   "rows": 924,
+   "columns": {
+    "season": "int64",
+    "scoring_period": "int64",
+    "transaction_id": "str",
+    "proposed_at_ms": "int64",
+    "player_id": "int64",
+    "from_manager_key": "str",
+    "to_manager_key": "str",
+    "player_name": "str",
+    "position": "str"
+   }
+  },
+  "analysis/trade_metrics": {
+   "rows": 365,
+   "columns": {
+    "group_id": "int64",
+    "season": "int64",
+    "scoring_period": "int64",
+    "manager_key": "str",
+    "num_transactions_in_group": "int64",
+    "num_managers_in_group": "int64",
+    "transaction_ids": "str",
+    "gave_player_ids": "str",
+    "got_player_ids": "str",
+    "earliest_ts": "int64",
+    "trade_grade": "float64",
+    "realized_gains": "float64",
+    "necessity_raw": "float64",
+    "necessity_weeks": "int64",
+    "necessity_per_week": "float64",
+    "fit_score": "float64",
+    "low_stakes": "bool",
+    "z_trade_grade": "float64",
+    "z_realized_gains": "float64",
+    "z_fit_score": "float64",
+    "z_necessity": "float64",
+    "quad_raw": "float64",
+    "QUAD_unadjusted": "float64",
+    "QUAD": "float64"
+   }
+  },
+  "analysis/trade_reversals": {
+   "rows": 23,
+   "columns": {
+    "season": "int64",
+    "original_transaction_id": "str",
+    "reversal_transaction_id": "str",
+    "original_at_ms": "int64",
+    "reversal_at_ms": "float64",
+    "reason": "str"
+   }
+  },
+  "analysis/trade_sides": {
+   "rows": 365,
+   "columns": {
+    "group_id": "int64",
+    "season": "int64",
+    "scoring_period": "int64",
+    "manager_key": "str",
+    "num_transactions_in_group": "int64",
+    "num_managers_in_group": "int64",
+    "transaction_ids": "str",
+    "gave_player_ids": "str",
+    "got_player_ids": "str",
+    "earliest_ts": "int64"
+   }
+  },
+  "analysis/trade_stints": {
+   "rows": 694,
+   "columns": {
+    "group_id": "int64",
+    "season": "int64",
+    "scoring_period": "int64",
+    "manager_key": "str",
+    "player_id": "int64",
+    "weeks_rostered": "int64",
+    "total_z": "float64",
+    "realized_z": "float64",
+    "position": "str"
+   }
+  },
+  "analysis/waiver_best": {
+   "rows": 423,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "team_id": "int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "start_week": "int64",
+    "end_week": "int64",
+    "type": "str",
+    "weeks_rostered": "int64",
+    "total_points": "float64",
+    "ppw": "float64",
+    "avg_z": "float64",
+    "total_z": "float64",
+    "hidden": "bool",
+    "scope": "str",
+    "list_position": "str",
+    "rank": "int64"
+   }
+  },
+  "analysis/waiver_leaderboard": {
+   "rows": 2000,
+   "columns": {
+    "scope": "str",
+    "position": "str",
+    "type": "str",
+    "manager_key": "str",
+    "pickups": "int64",
+    "weeks": "int64",
+    "points": "float64",
+    "total_z": "float64",
+    "hidden": "bool",
+    "ppw": "float64",
+    "z_per_week": "float64"
+   }
+  },
+  "analysis/waiver_stints": {
+   "rows": 2030,
+   "columns": {
+    "season": "int64",
+    "manager_key": "str",
+    "team_id": "int64",
+    "player_id": "int64",
+    "player_name": "str",
+    "position": "str",
+    "start_week": "int64",
+    "end_week": "int64",
+    "type": "str",
+    "weeks_rostered": "int64",
+    "total_points": "float64",
+    "ppw": "float64",
+    "avg_z": "float64",
+    "total_z": "float64",
+    "hidden": "bool"
+   }
+  },
+  "analysis/week_weights": {
+   "rows": 115,
+   "columns": {
+    "season": "int64",
+    "week": "int64",
+    "week_weight": "float64"
+   }
+  }
+ }
+}
