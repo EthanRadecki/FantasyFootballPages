@@ -5,7 +5,7 @@
  "hide_archetype_link": true,
  "teams": [
   {
-   "manager": "Charlie Gorman",
+   "manager": "Deniz Bileydi",
    "rank": 1,
    "synopsis": "",
    "blurb": "",
@@ -19,42 +19,42 @@
    "screenshots": []
   },
   {
-   "manager": "Deniz Bileydi",
+   "manager": "Charlie Gorman",
    "rank": 3,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Aidan Quigley",
+   "manager": "Ben Castaldo",
    "rank": 4,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Ben Castaldo",
+   "manager": "Aidan Quigley",
    "rank": 5,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Ryan P McQuaid",
+   "manager": "Andrew Root",
    "rank": 6,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Andrew Root",
+   "manager": "Ethan Radecki",
    "rank": 7,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Ethan Radecki",
+   "manager": "Max Malich",
    "rank": 8,
    "synopsis": "",
    "blurb": "",
@@ -68,28 +68,28 @@
    "screenshots": []
   },
   {
-   "manager": "Max Malich",
+   "manager": "Ryan P McQuaid",
    "rank": 10,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Anthony Kelly",
+   "manager": "Brandon Hancock",
    "rank": 11,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Carmine Pittelli Jr.",
+   "manager": "Anthony Kelly",
    "rank": 12,
    "synopsis": "",
    "blurb": "",
    "screenshots": []
   },
   {
-   "manager": "Brandon Hancock",
+   "manager": "Carmine Pittelli Jr.",
    "rank": 13,
    "synopsis": "",
    "blurb": "",
@@ -102,5 +102,9 @@
    "blurb": "",
    "screenshots": []
   }
- ]
+ ],
+ "matchup_of_the_week": {
+  "team_a": "Andrew Root",
+  "team_b": "Ethan Radecki"
+ }
 }
