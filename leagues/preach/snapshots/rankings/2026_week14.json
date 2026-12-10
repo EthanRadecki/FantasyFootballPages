@@ -4,9 +4,9 @@
  "teams": [
   {
    "manager": "Max Malich",
-   "proj_ppg": 111.2,
-   "proj_ppg_ros": 111.2,
-   "sos_avg_opp_ppg": 119.1,
+   "proj_ppg": 110.9,
+   "proj_ppg_ros": 110.87,
+   "sos_avg_opp_ppg": 118.68,
    "sos_rank": 3,
    "draft_grade": -13.27,
    "draft_surplus_total": -13.27,
@@ -193,7 +193,7 @@
    "manager": "Cole Maney",
    "proj_ppg": 104.0,
    "proj_ppg_ros": 103.99,
-   "sos_avg_opp_ppg": 107.75,
+   "sos_avg_opp_ppg": 108.31,
    "sos_rank": 10,
    "draft_grade": -16.38,
    "draft_surplus_total": -16.38,
@@ -378,10 +378,10 @@
   },
   {
    "manager": "Andrew Root",
-   "proj_ppg": 115.0,
-   "proj_ppg_ros": 115.04,
-   "sos_avg_opp_ppg": 106.17,
-   "sos_rank": 11,
+   "proj_ppg": 113.5,
+   "proj_ppg_ros": 113.54,
+   "sos_avg_opp_ppg": 106.16,
+   "sos_rank": 12,
    "draft_grade": 5.74,
    "draft_surplus_total": 5.74,
    "draft_picks": [
@@ -565,8 +565,8 @@
   },
   {
    "manager": "Carmine Pittelli Jr.",
-   "proj_ppg": 107.8,
-   "proj_ppg_ros": 107.75,
+   "proj_ppg": 108.3,
+   "proj_ppg_ros": 108.31,
    "sos_avg_opp_ppg": 103.99,
    "sos_rank": 14,
    "draft_grade": -10.64,
@@ -752,9 +752,9 @@
   },
   {
    "manager": "Brandon Hancock",
-   "proj_ppg": 111.5,
-   "proj_ppg_ros": 111.53,
-   "sos_avg_opp_ppg": 123.88,
+   "proj_ppg": 111.6,
+   "proj_ppg_ros": 111.61,
+   "sos_avg_opp_ppg": 123.86,
    "sos_rank": 1,
    "draft_grade": -10.41,
    "draft_surplus_total": -10.41,
@@ -940,8 +940,8 @@
   {
    "manager": "Aidan Quigley",
    "proj_ppg": 106.0,
-   "proj_ppg_ros": 105.99,
-   "sos_avg_opp_ppg": 122.15,
+   "proj_ppg_ros": 106.01,
+   "sos_avg_opp_ppg": 122.03,
    "sos_rank": 2,
    "draft_grade": 12.71,
    "draft_surplus_total": 12.71,
@@ -1126,10 +1126,10 @@
   },
   {
    "manager": "Ben Castaldo",
-   "proj_ppg": 106.1,
-   "proj_ppg_ros": 106.13,
-   "sos_avg_opp_ppg": 114.78,
-   "sos_rank": 6,
+   "proj_ppg": 106.2,
+   "proj_ppg_ros": 106.19,
+   "sos_avg_opp_ppg": 115.33,
+   "sos_rank": 5,
    "draft_grade": 4.45,
    "draft_surplus_total": 4.45,
    "draft_picks": [
@@ -1314,9 +1314,9 @@
   {
    "manager": "Ethan Radecki",
    "proj_ppg": 106.2,
-   "proj_ppg_ros": 106.17,
-   "sos_avg_opp_ppg": 115.04,
-   "sos_rank": 5,
+   "proj_ppg_ros": 106.16,
+   "sos_avg_opp_ppg": 113.54,
+   "sos_rank": 6,
    "draft_grade": -2.14,
    "draft_surplus_total": -2.14,
    "draft_picks": [
@@ -1500,10 +1500,10 @@
   },
   {
    "manager": "Quin Gegwich",
-   "proj_ppg": 114.8,
-   "proj_ppg_ros": 114.78,
-   "sos_avg_opp_ppg": 106.13,
-   "sos_rank": 12,
+   "proj_ppg": 115.3,
+   "proj_ppg_ros": 115.33,
+   "sos_avg_opp_ppg": 106.19,
+   "sos_rank": 11,
    "draft_grade": -8.48,
    "draft_surplus_total": -8.48,
    "draft_picks": [
@@ -1689,8 +1689,8 @@
    "manager": "Anthony Kelly",
    "proj_ppg": 117.4,
    "proj_ppg_ros": 117.41,
-   "sos_avg_opp_ppg": 111.14,
-   "sos_rank": 9,
+   "sos_avg_opp_ppg": 111.18,
+   "sos_rank": 8,
    "draft_grade": -0.97,
    "draft_surplus_total": -0.97,
    "draft_picks": [
@@ -1875,8 +1875,8 @@
   {
    "manager": "Baylen Slansky",
    "proj_ppg": 123.9,
-   "proj_ppg_ros": 123.88,
-   "sos_avg_opp_ppg": 111.53,
+   "proj_ppg_ros": 123.86,
+   "sos_avg_opp_ppg": 111.61,
    "sos_rank": 7,
    "draft_grade": 14.79,
    "draft_surplus_total": 14.79,
@@ -2061,8 +2061,8 @@
   },
   {
    "manager": "Ryan P McQuaid",
-   "proj_ppg": 111.1,
-   "proj_ppg_ros": 111.14,
+   "proj_ppg": 111.2,
+   "proj_ppg_ros": 111.18,
    "sos_avg_opp_ppg": 117.41,
    "sos_rank": 4,
    "draft_grade": -5.67,
@@ -2248,9 +2248,9 @@
   },
   {
    "manager": "Charlie Gorman",
-   "proj_ppg": 122.2,
-   "proj_ppg_ros": 122.15,
-   "sos_avg_opp_ppg": 105.99,
+   "proj_ppg": 122.0,
+   "proj_ppg_ros": 122.03,
+   "sos_avg_opp_ppg": 106.01,
    "sos_rank": 13,
    "draft_grade": 14.83,
    "draft_surplus_total": 14.83,
@@ -2435,10 +2435,10 @@
   },
   {
    "manager": "Deniz Bileydi",
-   "proj_ppg": 119.1,
-   "proj_ppg_ros": 119.1,
-   "sos_avg_opp_ppg": 111.2,
-   "sos_rank": 8,
+   "proj_ppg": 118.7,
+   "proj_ppg_ros": 118.68,
+   "sos_avg_opp_ppg": 110.87,
+   "sos_rank": 9,
    "draft_grade": 7.15,
    "draft_surplus_total": 7.15,
    "draft_picks": [
@@ -2623,7 +2623,7 @@
  ],
  "lineups": {
   "Max Malich": {
-   "proj_total": 111.2,
+   "proj_total": 110.9,
    "starters": [
     {
      "player": "Caleb Williams",
@@ -2666,12 +2666,12 @@
      "proj": 13.3
     },
     {
-     "player": "Greg Dulcich",
-     "nfl_team": "MIA",
+     "player": "Eli Raridon",
+     "nfl_team": "NE",
      "pos": "TE",
      "slot": "TE",
-     "opp": "CHI",
-     "proj": 7.1
+     "opp": "MIN",
+     "proj": 6.8
     },
     {
      "player": "Jalen Coker",
@@ -2777,7 +2777,7 @@
    ]
   },
   "Andrew Root": {
-   "proj_total": 115.0,
+   "proj_total": 113.5,
    "starters": [
     {
      "player": "Patrick Mahomes",
@@ -2828,12 +2828,12 @@
      "proj": 10.9
     },
     {
-     "player": "David Montgomery",
+     "player": "Marvin Harrison Jr.",
      "nfl_team": "HOU",
-     "pos": "RB",
+     "pos": "WR",
      "slot": "FLEX",
      "opp": "@WSH",
-     "proj": 10.2
+     "proj": 8.8
     },
     {
      "player": "Panthers D/ST",
@@ -2854,7 +2854,7 @@
    ]
   },
   "Carmine Pittelli Jr.": {
-   "proj_total": 107.8,
+   "proj_total": 108.3,
    "starters": [
     {
      "player": "Jared Goff",
@@ -2905,12 +2905,12 @@
      "proj": 11.3
     },
     {
-     "player": "Jordan Addison",
-     "nfl_team": "MIN",
-     "pos": "WR",
+     "player": "Woody Marks",
+     "nfl_team": "HOU",
+     "pos": "RB",
      "slot": "FLEX",
-     "opp": "@NE",
-     "proj": 9.7
+     "opp": "@WSH",
+     "proj": 10.2
     },
     {
      "player": "Broncos D/ST",
@@ -2931,7 +2931,7 @@
    ]
   },
   "Brandon Hancock": {
-   "proj_total": 111.5,
+   "proj_total": 111.6,
    "starters": [
     {
      "player": "C.J. Stroud",
@@ -2939,7 +2939,7 @@
      "pos": "QB",
      "slot": "QB",
      "opp": "@WSH",
-     "proj": 18.8
+     "proj": 18.9
     },
     {
      "player": "Zach Charbonnet",
@@ -3085,7 +3085,7 @@
    ]
   },
   "Ben Castaldo": {
-   "proj_total": 106.1,
+   "proj_total": 106.2,
    "starters": [
     {
      "player": "Fernando Mendoza",
@@ -3117,7 +3117,7 @@
      "pos": "WR",
      "slot": "WR",
      "opp": "LAR",
-     "proj": 12.2
+     "proj": 12.3
     },
     {
      "player": "DK Metcalf",
@@ -3239,7 +3239,7 @@
    ]
   },
   "Quin Gegwich": {
-   "proj_total": 114.8,
+   "proj_total": 115.3,
    "starters": [
     {
      "player": "Cam Ward",
@@ -3298,20 +3298,20 @@
      "proj": 10.4
     },
     {
-     "player": "Commanders D/ST",
-     "nfl_team": "WSH",
+     "player": "Raiders D/ST",
+     "nfl_team": "LV",
      "pos": "D/ST",
      "slot": "D/ST",
-     "opp": "HOU",
-     "proj": 3.3
+     "opp": "LAC",
+     "proj": 4.6
     },
     {
-     "player": "Andre Szmyt",
-     "nfl_team": "CLE",
+     "player": "Trey Smack",
+     "nfl_team": "GB",
      "pos": "K",
      "slot": "K",
-     "opp": "ATL",
-     "proj": 9.8
+     "opp": "BUF",
+     "proj": 9.0
     }
    ]
   },
@@ -3470,7 +3470,7 @@
    ]
   },
   "Ryan P McQuaid": {
-   "proj_total": 111.1,
+   "proj_total": 111.2,
    "starters": [
     {
      "player": "Joe Burrow",
@@ -3547,7 +3547,7 @@
    ]
   },
   "Charlie Gorman": {
-   "proj_total": 122.1,
+   "proj_total": 122.0,
    "starters": [
     {
      "player": "Trevor Lawrence",
@@ -3598,12 +3598,12 @@
      "proj": 8.4
     },
     {
-     "player": "Kalif Raymond",
-     "nfl_team": "CHI",
-     "pos": "WR",
+     "player": "Dalton Kincaid",
+     "nfl_team": "BUF",
+     "pos": "TE",
      "slot": "FLEX",
-     "opp": "@MIA",
-     "proj": 7.7
+     "opp": "@GB",
+     "proj": 7.5
     },
     {
      "player": "Buccaneers D/ST",
@@ -3624,7 +3624,7 @@
    ]
   },
   "Deniz Bileydi": {
-   "proj_total": 119.1,
+   "proj_total": 118.7,
    "starters": [
     {
      "player": "Shedeur Sanders",
@@ -3667,12 +3667,12 @@
      "proj": 15.1
     },
     {
-     "player": "Colby Parkinson",
-     "nfl_team": "LAR",
+     "player": "Brenton Strange",
+     "nfl_team": "JAX",
      "pos": "TE",
      "slot": "TE",
-     "opp": "@SF",
-     "proj": 7.5
+     "opp": "PIT",
+     "proj": 7.1
     },
     {
      "player": "Adonai Mitchell",
@@ -3776,7 +3776,9 @@
   "Darren Waller|TE": 103.0,
   "Davante Adams|WR": 102.0,
   "David Montgomery|RB": 75.7,
+  "David Njoku|TE": 25.6,
   "Davis Allen|TE": 45.4,
+  "Dawson Knox|TE": 36.7,
   "De'Von Achane|RB": 24.6,
   "De'Zhaun Stribling|WR": 0.0,
   "DeMario Douglas|WR": 114.4,
@@ -3894,7 +3896,6 @@
   "Kyle Juszczyk|RB": 31.3,
   "Kyle Monangai|RB": 84.8,
   "Kyle Pitts Sr.|TE": 90.3,
-  "Kyle Williams|WR": 38.0,
   "Kyler Murray|QB": 73.58,
   "Kyren Williams|RB": 183.3,
   "Ladd McConkey|WR": 95.3,
@@ -3924,9 +3925,7 @@
   "Mike Evans|WR": 127.2,
   "Mike Gesicki|TE": 99.1,
   "Mike Washington Jr.|RB": 47.4,
-  "Myles Price|WR": 40.1,
   "Najee Harris|RB": 11.4,
-  "Nicholas Singleton|RB": 1.9,
   "Nico Collins|WR": 151.5,
   "Noah Fant|TE": 56.4,
   "Noah Gray|TE": 55.5,
@@ -3958,14 +3957,12 @@
   "Ryan Flournoy|WR": 112.3,
   "Sam Darnold|QB": 113.64,
   "Sam LaPorta|TE": 124.6,
-  "Sam Roush|TE": 21.6,
   "Samaje Perine|RB": 84.6,
   "Saquon Barkley|RB": 96.7,
   "Savion Williams|WR": 43.2,
   "Sean Tucker|RB": 21.9,
   "Seth McGowan|RB": 48.2,
   "Shedeur Sanders|QB": 44.62,
-  "Simi Fehoko|WR": 24.2,
   "Sione Vaki|RB": 43.9,
   "Spencer Rattler|QB": 13.06,
   "Stefon Diggs|WR": 138.7,
@@ -4005,6 +4002,7 @@
   "Will Shipley|RB": 28.4,
   "Woody Marks|RB": 95.1,
   "Xavier Hutchinson|WR": 99.8,
+  "Xavier Restrepo|WR": 21.2,
   "Xavier Worthy|WR": 87.1,
   "Zach Charbonnet|RB": 61.4,
   "Zachariah Branch|WR": 19.4,
@@ -4031,8 +4029,7 @@
   {
    "player": "Ameer Abdullah",
    "pos": "RB",
-   "nfl_team": "JAX",
-   "manager": "Max Malich"
+   "nfl_team": "JAX"
   },
   {
    "player": "Anthony Richardson Sr.",
@@ -4049,7 +4046,8 @@
   {
    "player": "Audric Estime",
    "pos": "RB",
-   "nfl_team": "NO"
+   "nfl_team": "NO",
+   "manager": "Max Malich"
   },
   {
    "player": "Austin Ekeler",
@@ -4078,6 +4076,12 @@
    "pos": "WR",
    "nfl_team": "FA",
    "manager": "Quin Gegwich"
+  },
+  {
+   "player": "Brenton Strange",
+   "pos": "TE",
+   "nfl_team": "JAX",
+   "manager": "Deniz Bileydi"
   },
   {
    "player": "Bryce Young",
@@ -4205,15 +4209,20 @@
    "manager": "Ryan P McQuaid"
   },
   {
-   "player": "David Montgomery",
-   "pos": "RB",
-   "nfl_team": "HOU",
-   "manager": "Andrew Root"
+   "player": "David Njoku",
+   "pos": "TE",
+   "nfl_team": "LAC",
+   "manager": "Ethan Radecki"
   },
   {
    "player": "Davis Allen",
    "pos": "TE",
    "nfl_team": "LAR"
+  },
+  {
+   "player": "Dawson Knox",
+   "pos": "TE",
+   "nfl_team": "BUF"
   },
   {
    "player": "DeMario Douglas",
@@ -4229,8 +4238,7 @@
   {
    "player": "Devin Singletary",
    "pos": "RB",
-   "nfl_team": "NYG",
-   "manager": "Ethan Radecki"
+   "nfl_team": "NYG"
   },
   {
    "player": "Dohnte Meyers",
@@ -4267,7 +4275,8 @@
   {
    "player": "Eli Raridon",
    "pos": "TE",
-   "nfl_team": "NE"
+   "nfl_team": "NE",
+   "manager": "Max Malich"
   },
   {
    "player": "Elic Ayomanor",
@@ -4333,8 +4342,7 @@
   {
    "player": "Greg Dulcich",
    "pos": "TE",
-   "nfl_team": "MIA",
-   "manager": "Max Malich"
+   "nfl_team": "MIA"
   },
   {
    "player": "Gunnar Helm",
@@ -4374,6 +4382,12 @@
    "pos": "QB",
    "nfl_team": "NYG",
    "manager": "Andrew Root"
+  },
+  {
+   "player": "J.K. Dobbins",
+   "pos": "RB",
+   "nfl_team": "JAX",
+   "manager": "Max Malich"
   },
   {
    "player": "Jack Bech",
@@ -4485,8 +4499,7 @@
   {
    "player": "Kalif Raymond",
    "pos": "WR",
-   "nfl_team": "CHI",
-   "manager": "Charlie Gorman"
+   "nfl_team": "CHI"
   },
   {
    "player": "Kayshon Boutte",
@@ -4542,11 +4555,6 @@
    "player": "Kyle Juszczyk",
    "pos": "RB",
    "nfl_team": "SF"
-  },
-  {
-   "player": "Kyle Williams",
-   "pos": "WR",
-   "nfl_team": "NE"
   },
   {
    "player": "Kyren Williams",
@@ -4612,8 +4620,7 @@
   {
    "player": "Michael Penix Jr.",
    "pos": "QB",
-   "nfl_team": "ATL",
-   "manager": "Baylen Slansky"
+   "nfl_team": "ATL"
   },
   {
    "player": "Michael Pittman Jr.",
@@ -4626,17 +4633,6 @@
    "pos": "TE",
    "nfl_team": "CIN",
    "manager": "Anthony Kelly"
-  },
-  {
-   "player": "Myles Price",
-   "pos": "WR",
-   "nfl_team": "MIN"
-  },
-  {
-   "player": "Nicholas Singleton",
-   "pos": "RB",
-   "nfl_team": "TEN",
-   "manager": "Quin Gegwich"
   },
   {
    "player": "Noah Fant",
@@ -4686,18 +4682,13 @@
   {
    "player": "Pat Freiermuth",
    "pos": "TE",
-   "nfl_team": "PIT"
+   "nfl_team": "PIT",
+   "manager": "Max Malich"
   },
   {
    "player": "Pierre Strong Jr.",
    "pos": "RB",
    "nfl_team": "FA"
-  },
-  {
-   "player": "Puka Nacua",
-   "pos": "WR",
-   "nfl_team": "LAR",
-   "manager": "Ethan Radecki"
   },
   {
    "player": "Quentin Johnston",
@@ -4733,12 +4724,6 @@
    "manager": "Baylen Slansky"
   },
   {
-   "player": "Sam Roush",
-   "pos": "TE",
-   "nfl_team": "CHI",
-   "manager": "Max Malich"
-  },
-  {
    "player": "Samaje Perine",
    "pos": "RB",
    "nfl_team": "CIN",
@@ -4747,8 +4732,7 @@
   {
    "player": "Savion Williams",
    "pos": "WR",
-   "nfl_team": "GB",
-   "manager": "Max Malich"
+   "nfl_team": "GB"
   },
   {
    "player": "Sean Tucker",
@@ -4769,15 +4753,10 @@
    "manager": "Deniz Bileydi"
   },
   {
-   "player": "Simi Fehoko",
-   "pos": "WR",
-   "nfl_team": "ARI",
-   "manager": "Anthony Kelly"
-  },
-  {
    "player": "Sione Vaki",
    "pos": "RB",
-   "nfl_team": "DET"
+   "nfl_team": "DET",
+   "manager": "Max Malich"
   },
   {
    "player": "Spencer Rattler",
@@ -4876,6 +4855,12 @@
    "pos": "WR",
    "nfl_team": "HOU",
    "manager": "Ryan P McQuaid"
+  },
+  {
+   "player": "Xavier Restrepo",
+   "pos": "WR",
+   "nfl_team": "TEN",
+   "manager": "Ethan Radecki"
   },
   {
    "player": "Zach Charbonnet",
