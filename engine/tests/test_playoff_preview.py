@@ -1,0 +1,162 @@
+"""Playoff preview analytics (engine/analytics/playoff_preview.py), the playoff-week projection rows
+(normalize), the schedule season once the regular season is over, and the preview model's computed
+side (publish/pages/rankings.preview_analysis)."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from engine.analytics import playoff_preview as PP
+from engine.normalize.espn import playoff_projection_rows
+from engine.publish.pages.rankings import preview_analysis, preview_results
+from engine.publish.pages.schedule import schedule_season
+
+
+def test_bracket_pairs_follow_standard_seeding():
+    assert PP.bracket_pairs(list(range(1, 9))) == [(1, 8), (4, 5), (2, 7), (3, 6)]
+    assert PP.bracket_pairs([1, 2, 3, 4]) == [(1, 4), (2, 3)]
+    assert PP.bracket_pairs([1, 2]) == [(1, 2)]
+    assert PP.bracket_pairs(list(range(1, 7))) is None          # six teams: byes, no odds
+    assert PP.bracket_pairs(list(range(1, 10))) is None
+
+
+def test_simulate_uses_each_rounds_own_numbers():
+    pairs = [(1, 4), (2, 3)]
+    sd = {s: 10.0 for s in (1, 2, 3, 4)}
+    even = [{s: 100.0 for s in sd}, {s: 100.0 for s in sd}]
+    odds = PP.simulate(pairs, even, sd, trials=20_000)
+    assert abs(sum(o[-1] for o in odds.values()) - 1.0) < 1e-9
+    assert all(abs(o[-1] - 0.25) < 0.02 for o in odds.values())
+    # seed 4 projects far higher in the final only: first round unchanged, title odds up
+    later = [even[0], {**even[1], 4: 160.0}]
+    odds2 = PP.simulate(pairs, later, sd, trials=20_000)
+    assert abs(odds2[4][0] - odds[4][0]) < 0.02
+    assert odds2[4][-1] > odds[4][-1] + 0.15
+
+
+def _league(seasons=(2024, 2025, 2026), teams=8, weeks=6):
+    """A small league: `teams` managers, `weeks` regular-season weeks, a 4-team bracket."""
+    rng = np.random.default_rng(1)
+    keys = [f"m_{i:012x}" for i in range(1, teams + 1)]
+    mx, lu, ms, games = [], [], [], []
+    for season in seasons:
+        strength = {k: 90 + 5 * i + rng.normal(0, 3) for i, k in enumerate(keys)}
+        wins = {k: 0 for k in keys}
+        pts = {k: [] for k in keys}
+        for week in range(1, weeks + 1):
+            order = list(rng.permutation(keys))
+            for a, b in zip(order[::2], order[1::2]):
+                pa, pb = strength[a] + rng.normal(0, 15), strength[b] + rng.normal(0, 15)
+                for k, p, o, opp in ((a, pa, pb, b), (b, pb, pa, a)):
+                    mx.append({"season": season, "week": week, "manager_key": k, "opponent_manager_key": opp,
+                               "points": round(p, 2), "opponent_points": round(o, 2), "result": "W" if p > o else "L",
+                               "is_playoff_week": False, "is_bye": False})
+                    for pos, share in (("QB", 0.2), ("RB", 0.4), ("WR", 0.4)):
+                        lu.append({"season": season, "week": week, "team_id": keys.index(k) + 1, "manager_key": k, "player_id": hash((k, pos)) % 10_000,
+                                   "player_name": f"{k[-2:]} {pos}", "position": pos, "slot": pos, "started": True,
+                                   "points": round(p * share, 2)})
+                    wins[k] += p > o
+                    pts[k].append(p)
+                games.append({"season": season, "week": week, "week_label": f"Week {week}", "is_playoff": False,
+                              "team_a_key": a, "team_b_key": b, "team_a_points": pa, "team_b_points": pb,
+                              "team_a_result": "W" if pa > pb else "L", "team_b_result": "L" if pa > pb else "W",
+                              "game_id": len(games)})
+        ranked = sorted(keys, key=lambda k: (-wins[k], -np.mean(pts[k])))
+        live = season == max(seasons)
+        for i, k in enumerate(ranked):
+            ms.append({"season": season, "manager_key": k, "team_name": f"Team {k[-2:]}", "playoff_seed": i + 1,
+                       "made_playoffs": None if live else i < 4, "final_rank": None if live else i + 1,
+                       "champion": None if live else i == 0, "is_live": live, "hidden": False})
+        if not live:      # seeds 1 and 2 win the semis, 1 wins the final
+            for w, (a, b) in ((weeks + 1, (ranked[0], ranked[3])), (weeks + 1, (ranked[1], ranked[2])),
+                              (weeks + 2, (ranked[0], ranked[1]))):
+                games.append({"season": season, "week": w, "week_label": f"Playoff Round {w - weeks}", "is_playoff": True,
+                              "team_a_key": a, "team_b_key": b, "team_a_points": 120.0, "team_b_points": 100.0,
+                              "team_a_result": "W", "team_b_result": "L", "game_id": len(games)})
+    seasons_t = pd.DataFrame([{"season": s, "regular_season_periods": weeks, "final_scoring_period": weeks + 2,
+                               "playoff_team_count": 4, "is_active": s == max(seasons)} for s in seasons])
+    tables = {"matchups": pd.DataFrame(mx), "lineups": pd.DataFrame(lu), "seasons": seasons_t,
+              "draft_picks": pd.DataFrame(columns=["season", "manager_key", "player_id"])}
+    results = {"manager_seasons": pd.DataFrame(ms), "games": pd.DataFrame(games)}
+    return tables, results, keys
+
+
+def test_analyze_covers_finished_and_live_seasons_point_in_time():
+    tables, results, keys = _league()
+    out = PP.analyze_playoff_preview(tables, results)
+    prof, comps, pairs = out["playoff_profiles"], out["playoff_comps"], out["playoff_pairs"]
+    assert sorted(prof["season"].unique()) == [2025, 2026]            # 2024 has nothing earlier to compare with
+    live = prof[prof["season"] == 2026]
+    assert list(live["seed"].sort_values()) == [1, 2, 3, 4]
+    assert abs(live["odds_title"].sum() - 1.0) < 1e-6
+    assert all(json.loads(s) == {"7": "season", "8": "season"} for s in live["odds_source"])
+    # comps come from earlier seasons only, three each, outcomes named by round
+    c = comps[comps["season"] == 2026]
+    assert (c["comp_season"] < 2026).all() and c.groupby("manager_key").size().eq(3).all()
+    assert set(c["outcome"]) <= {"Won title", "Lost final", "Lost semis", "Missed playoffs"}
+    c25 = comps[comps["season"] == 2025]
+    assert (c25["comp_season"] == 2024).all()
+    # the 2025 playoff record counts only games before 2025
+    top25 = prof[(prof["season"] == 2025)].sort_values("seed").iloc[0]
+    assert json.loads(top25["resume"])["w"] in (0, 1, 2)
+    p = pairs[(pairs["season"] == 2026) & (pairs["higher_seed"] == 1) & (pairs["lower_seed"] == 4)].iloc[0]
+    assert 0 < p["win_prob"] < 1
+    assert p["higher_wins"] + p["lower_wins"] == len(json.loads(p["meetings"]))
+
+
+def test_projections_drive_the_round_when_every_team_has_one():
+    tables, results, keys = _league()
+    live = results["manager_seasons"][results["manager_seasons"]["season"] == 2026]
+    rows = []
+    for week in (7, 8):
+        for k in live["manager_key"]:
+            for pos in ("QB", "RB", "WR"):
+                rows.append({"season": 2026, "week": week, "source": "roster", "team_id": 1, "manager_key": k,
+                             "player_id": hash((k, pos)) % 10_000, "player_name": pos, "position": pos, "slot": pos,
+                             "projected_points": 40.0})
+    tables["projections"] = pd.DataFrame(rows)
+    tables["lineups"] = tables["lineups"]
+    out = PP.analyze_playoff_preview(tables, results)
+    prof = out["playoff_profiles"]
+    live = prof[prof["season"] == 2026]
+    assert all(json.loads(s) == {"7": "projection", "8": "projection"} for s in live["odds_source"])
+    assert all(json.loads(p) == {"7": 120.0, "8": 120.0} for p in live["proj"])
+
+
+def test_playoff_week_rosters_normalize_to_projection_rows():
+    player = {"id": 7, "fullName": "A Player", "defaultPositionId": 2, "proTeamId": 3,
+              "stats": [{"statSourceId": 1, "scoringPeriodId": 16, "seasonId": 2026, "appliedTotal": 14.5}]}
+    rosters = {"teams": [{"id": 4, "roster": {"entries": [{"playerId": 7, "lineupSlotId": 2,
+                                                            "playerPoolEntry": {"player": player}}]}}]}
+    rows = playoff_projection_rows(2026, 16, rosters, {"players": []})
+    assert len(rows) == 1 and rows[0]["team_id"] == 4 and rows[0]["projected_points"] == 14.5
+    assert rows[0]["source"] == "roster" and rows[0]["week"] == 16
+
+
+def test_schedule_season_after_the_regular_season():
+    seasons = pd.DataFrame([{"season": 2025, "is_active": False}, {"season": 2026, "is_active": True}])
+    matchups = pd.DataFrame([{"season": 2026, "week": 1}])
+    assert schedule_season({"future_matchups": pd.DataFrame(columns=["season"]), "seasons": seasons,
+                            "matchups": matchups}) == 2026
+    assert schedule_season({"future_matchups": pd.DataFrame([{"season": 2026}])}) == 2026
+    assert schedule_season({"future_matchups": pd.DataFrame(columns=["season"])}) is None
+
+
+def test_preview_model_gets_the_computed_side():
+    tables, results, keys = _league()
+    analysis = {**results, **PP.analyze_playoff_preview(tables, results)}
+    prof = analysis["playoff_profiles"]
+    s1, s4 = (prof[(prof["season"] == 2026) & (prof["seed"] == n)]["manager_key"].iloc[0] for n in (1, 4))
+    matchups = [{"higher_seed": {"manager_key": s1}, "lower_seed": {"manager_key": s4}},
+                {"higher_seed": {"manager_key": s4}, "lower_seed": {"manager_key": s1}}]     # written the other way round
+    out = preview_analysis(2026, matchups, analysis)
+    assert len(out["teams"]) == 4 and out["trials"] == PP.TRIALS
+    a, b = out["matchups"]
+    assert abs(a["win_prob"] + b["win_prob"] - 1.0) < 1e-9 and a["higher_wins"] == b["lower_wins"]
+    assert all(len(t["comps"]) == 3 for t in out["teams"])
+    assert preview_analysis(2019, matchups, analysis) is None
+    rounds = preview_results(2025, analysis["games"])
+    assert [len(r["games"]) for r in rounds] == [2, 1]

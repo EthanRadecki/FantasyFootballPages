@@ -352,7 +352,8 @@ class EspnProvider:
         draft = _read(out_dir / "draft.json")
         if not complete and draft_finished(draft) and not (out_dir / ADP_SNAPSHOT).exists():
             _write(out_dir / ADP_SNAPSHOT, adp_snapshot(out_dir, league, draft))
-        for old in list(out_dir.glob("proj_week_*.json")) + list(out_dir.glob("pro_teams.json")):
+        for old in (list(out_dir.glob("proj_week_*.json")) + list(out_dir.glob("proj_playoff_*.json"))
+                    + list(out_dir.glob("pro_teams.json"))):
             old.unlink()
         proj_weeks = [] if complete else self.pull_projections(season, league, out_dir)
 
@@ -371,12 +372,11 @@ class EspnProvider:
 
     def pull_projections(self, season: int, league: dict, out_dir: Path) -> list[int]:
         """Live season: every regular-season week from the current one on, as
-        it stands now (rosters, projections, who is available), plus NFL byes."""
+        it stands now (rosters, projections, who is available), plus NFL byes,
+        then the playoff weeks (pull_playoff_projections)."""
         c = self.client
         latest = (league.get("status") or {}).get("latestScoringPeriod") or 1
         weeks = [w for w in regular_season_weeks(league) if w >= latest]
-        if not weeks:
-            return []
         periods = matchup_period_map(league)
         for week in weeks:
             mp = periods.get(week, week)
@@ -386,5 +386,33 @@ class EspnProvider:
             avail = c.get(season, ["kona_player_info"], scoring_period=week,
                           fantasy_filter=available_filter(AVAILABLE_LIMIT))
             _write(out_dir / f"proj_week_{week:02d}_available.json", avail)
-        _write(out_dir / "pro_teams.json", c.get(season, ["proTeamSchedules_wl"], league_level=False))
-        return weeks
+        playoff = self.pull_playoff_projections(season, league, out_dir, latest)
+        if weeks or playoff:
+            _write(out_dir / "pro_teams.json", c.get(season, ["proTeamSchedules_wl"], league_level=False))
+        return weeks + playoff
+
+    def pull_playoff_projections(self, season: int, league: dict, out_dir: Path, latest: int) -> list[int]:
+        """Playoff weeks from the current one through the final scoring period: every team's roster
+        with ESPN's projection for that week, plus the available players. Later rounds have no
+        matchups yet, so rosters come from mRoster (no schedule, so nothing lands in
+        future_matchups). Best effort: a failure here never fails the pull, the playoff preview then
+        falls back to season scoring for that week."""
+        c = self.client
+        regular = regular_season_weeks(league)
+        final = (league.get("status") or {}).get("finalScoringPeriod")
+        if not regular or not final:
+            return []
+        weeks = [w for w in range(max(regular) + 1, int(final) + 1) if w >= latest]
+        done = []
+        for week in weeks:
+            try:
+                rosters = c.get(season, ["mRoster", "mTeam"], scoring_period=week)
+                avail = c.get(season, ["kona_player_info"], scoring_period=week,
+                              fantasy_filter=available_filter(AVAILABLE_LIMIT))
+            except Exception as exc:      # noqa: BLE001 - best effort, see docstring
+                print(f"note: playoff week {week} projections not pulled ({exc})")
+                continue
+            _write(out_dir / f"proj_playoff_{week:02d}_rosters.json", rosters)
+            _write(out_dir / f"proj_playoff_{week:02d}_available.json", avail)
+            done.append(week)
+        return done

@@ -5,7 +5,7 @@
    "name": "first sentence is the key",
    "text": "What a win in Week 4. Ben is now 3-1.",
    "auto_key": true,
-   "html": "<strong class=\"hl-key\">What a win in Week <strong class=\"hl-stat\">4</strong>.</strong> <mark class=\"hl-manager\" style=\"color:#404c5b;\">Ben</mark> is now <strong class=\"hl-stat\">3</strong>-<strong class=\"hl-stat\">1</strong>.",
+   "html": "<strong class=\"hl-key\">What a win in <strong class=\"hl-stat\">Week 4</strong>.</strong> <mark class=\"hl-manager\" style=\"color:#404c5b;\">Ben</mark> is now <strong class=\"hl-stat\">3</strong>-<strong class=\"hl-stat\">1</strong>.",
    "synopsis": "What a win in Week 4."
   },
   {
@@ -132,6 +132,20 @@
    "text": "",
    "auto_key": true,
    "html": "",
+   "synopsis": ""
+  },
+  {
+   "name": "a week is one stat with its word",
+   "text": "Baylen won Week 2 by 62 and weeks 8-14 were rough.",
+   "auto_key": false,
+   "html": "<mark class=\"hl-manager\" style=\"color:#7269aa;\">Baylen</mark> won <strong class=\"hl-stat\">Week 2</strong> by <strong class=\"hl-stat\">62</strong> and <strong class=\"hl-stat\">weeks 8-14</strong> were rough.",
+   "synopsis": ""
+  },
+  {
+   "name": "week inside a longer word stays plain",
+   "text": "Weekly 3 is not a week. Week3 either.",
+   "auto_key": false,
+   "html": "Weekly <strong class=\"hl-stat\">3</strong> is not a week. Week3 either.",
    "synopsis": ""
   }
  ]

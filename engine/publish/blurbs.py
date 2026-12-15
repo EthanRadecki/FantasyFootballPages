@@ -131,6 +131,32 @@ def _positions(text: str, spans: _Spans) -> str:
     return re.sub("|".join(POSITIONS), sub, text)
 
 
+WEEK = re.compile(r"[Ww]eeks? [0-9]+(?: ?[-\u2013] ?[0-9]+)?")
+
+
+def _weeks(text: str, spans: _Spans) -> str:
+    """"Week 7", "weeks 8-14": the whole phrase is one stat, so the word stays with its number."""
+    def sub(m):
+        s, e = m.span()
+        prev = text[s - 1] if s else " "
+        nxt = text[e] if e < len(text) else " "
+        if is_word(prev) or is_word(nxt):
+            return m.group()
+        return spans.add(f'<strong class="hl-stat">{m.group()}</strong>', m.group())
+    return WEEK.sub(sub, text)
+
+
+OLD_WEEK = re.compile(r'<strong class="hl-stat">([Ww]eeks?) ([0-9]+)(?:( ?[-\u2013] ?)([0-9]+))?</strong>')
+
+
+def week_markup_before(html: str) -> str:
+    """Blurb HTML with "Week N" written the pre-2026-12-15 way (only the number highlighted),
+    for comparing against files frozen before the change."""
+    stat = '<strong class="hl-stat">'
+    return OLD_WEEK.sub(lambda m: f"{m.group(1)} {stat}{m.group(2)}</strong>"
+                        + (f"{m.group(3)}{stat}{m.group(4)}</strong>" if m.group(4) else ""), str(html))
+
+
 def _numbers(text: str, spans: _Spans) -> str:
     def sub(m):
         s = m.start()
@@ -203,6 +229,7 @@ def format_blurb(text: str, vocab: dict, auto_key: bool = True) -> tuple[str, st
     text = _replace_terms(text, players, spans, ignore_case=True)
     text = _replace_terms(text, managers, spans, ignore_case=False)
     text = _positions(text, spans)
+    text = _weeks(text, spans)
     text = _numbers(text, spans)
     if not explicit and auto_key:
         end = first_sentence_end(text)

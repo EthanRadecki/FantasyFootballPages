@@ -21,6 +21,7 @@ import { drawNav, drawFooter } from '../core/nav.js';
 import { url, esc } from '../core/site.js';
 import { rgb, seasonInfo } from '../core/theme.js';
 import { seasonRange } from '../core/format.js';
+import { renderPlayoffPreview } from './playoff-preview.js';
 
 var Chart = window.Chart;
 var DIR = 'data/v1/weekly-rankings/';
@@ -977,6 +978,9 @@ function buildBracketHtmlActual(columns) {
 }
 
 function renderPlayoffBracket(data) {
+  // a preview with its computed side (analytics.playoff_preview): the full layout
+  if (renderPlayoffPreview(document.getElementById('rankings-content'), data,
+      { esc: esc, nameOf: nameOf, colorOf: colorOf, logoHtml: logoHtml, season: season, leagueName: cfg.league.name })) return;
   var html = '<div class="playoff-banner"><span class="trophy">&#127942;</span><span>' + esc(data.round_label) + '</span>'
     + '<span class="trophy">&#127942;</span></div>';
   html += '<div class="playoff-subtitle">' + data.season + ' ' + esc(cfg.league.name) + ' Playoffs</div>';
@@ -1097,6 +1101,8 @@ function onSeasonChange() {
       opt.textContent = '🏆 ' + p.round.charAt(0).toUpperCase() + p.round.slice(1);
       weekSel.insertBefore(opt, weekSel.firstChild);
     });
+    // the live season's newest playoff preview opens first once the playoffs start
+    if ((e.previews || []).length && season(s).live) weekSel.value = weekSel.options[0].value;
   }
   applySeasonTheme(s);
   return loadRankings();

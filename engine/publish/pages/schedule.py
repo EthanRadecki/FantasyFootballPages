@@ -61,7 +61,15 @@ def _r(v, n):
 def schedule_season(tables: dict) -> int | None:
     fm = tables.get("future_matchups")
     seasons = set() if fm is None or fm.empty else set(fm["season"].astype(int))
-    return max(seasons) if seasons else None
+    if seasons:
+        return max(seasons)
+    # regular season over (ESPN lists no future games): the live season's schedule is all played
+    se, m = tables.get("seasons"), tables.get("matchups")
+    if se is not None and len(se) and "is_active" in se and se["is_active"].fillna(False).astype(bool).any():
+        live = int(se.loc[se["is_active"].fillna(False).astype(bool), "season"].max())
+        if m is not None and (m["season"] == live).any():
+            return live
+    return None
 
 
 def season_pairs(tables: dict, season: int) -> pd.DataFrame:

@@ -120,6 +120,102 @@
      }
     }
    }
+  },
+  "analysis": {
+   "description": "computed by analytics.playoff_preview at build time: team profiles, comps, odds, each matchup's history, round results",
+   "type": "object",
+   "required": [
+    "teams",
+    "matchups",
+    "odds_source",
+    "round_weeks",
+    "trials"
+   ],
+   "properties": {
+    "teams": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "manager_key",
+       "seed",
+       "team",
+       "record",
+       "ppg",
+       "comps"
+      ],
+      "properties": {
+       "manager_key": {
+        "type": "string",
+        "pattern": "^m_[0-9a-f]{12}$"
+       },
+       "seed": {
+        "type": "integer"
+       },
+       "comps": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "season",
+          "manager_key",
+          "similarity",
+          "outcome",
+          "reasons"
+         ]
+        }
+       },
+       "odds_title": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     }
+    },
+    "matchups": {
+     "type": "array",
+     "items": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "win_prob": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "meetings": {
+        "type": "array"
+       }
+      }
+     }
+    },
+    "odds_source": {
+     "type": "object",
+     "additionalProperties": {
+      "enum": [
+       "projection",
+       "season"
+      ]
+     }
+    },
+    "round_weeks": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "trials": {
+     "type": "integer"
+    },
+    "results": {
+     "type": "array"
+    }
+   }
   }
  }
 }

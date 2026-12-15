@@ -143,6 +143,14 @@ def projection_rows(season: int, week: int, box: dict, available: dict | None) -
     return games, rows
 
 
+def playoff_projection_rows(season: int, week: int, rosters: dict, available: dict | None) -> list[dict]:
+    """A playoff week's projection snapshot (mRoster: teams[].roster.entries, no schedule) ->
+    projection rows in the same shape as projection_rows."""
+    box = {"schedule": [{"home": {"teamId": t.get("id"), "rosterForCurrentScoringPeriod": t.get("roster") or {}}}
+                        for t in rosters.get("teams") or []]}
+    return projection_rows(season, week, box, available)[1]
+
+
 def pro_team_rows(season: int, data: dict) -> list[dict]:
     return [{"season": season, "pro_team_id": t.get("id"), "abbrev": t.get("abbrev"), "bye_week": t.get("byeWeek")}
             for t in ((data.get("settings") or {}).get("proTeams") or [])]
@@ -444,6 +452,11 @@ def normalize_league(league_dir: Path) -> dict[str, pd.DataFrame]:
             g, r = projection_rows(season, week, _read(box_path), _read(avail_path) if avail_path.exists() else None)
             future.extend(g)
             projections.extend(r)
+        for ros_path in sorted(season_dir.glob("proj_playoff_*_rosters.json")):
+            week = int(ros_path.name.split("_")[2])
+            avail_path = season_dir / f"proj_playoff_{week:02d}_available.json"
+            projections.extend(playoff_projection_rows(season, week, _read(ros_path),
+                                                       _read(avail_path) if avail_path.exists() else None))
         if (season_dir / "pro_teams.json").exists():
             pro_data = _read(season_dir / "pro_teams.json")
             pro_teams.extend(pro_team_rows(season, pro_data))

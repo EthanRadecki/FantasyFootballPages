@@ -118,3 +118,13 @@ python -m engine.cli rankings new leagues/preach/league.yaml --week 6
 ```
 
 writes the week's snapshot (refused if one exists; `--force` regenerates it) and, when the week has no editorial file yet, the same draft. `tools/split_rankings.py` imported the PC's weekly files before M1 and is no longer needed.
+
+### Playoff previews
+
+One editorial file per round, `leagues/<league>/editorial/rankings/<season>_playoff_<round>.json`
+(for example `2026_playoff_quarterfinals.json`): `season`, `round`, `round_label`, optional
+`overview`, and `matchups` with `matchup_label`, `higher_seed` / `lower_seed` (`seed`, `team`,
+`manager`), `blurb` (formatted HTML) and an optional `pick` (the team name). Everything else on the
+page (bracket, stats, comps, odds, results) is computed at build time. Commit the file and push: the
+push deploys it. The live season's newest preview opens first on Weekly Rankings.
+

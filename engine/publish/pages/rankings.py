@@ -109,6 +109,10 @@ def week_model(view: dict, lookup: dict[str, str], hidden: set[str], team_names:
     return out
 
 
+def games_table(ctx):
+    return ctx.analysis.get("games")
+
+
 def preview_model(data: dict, lookup: dict[str, str]) -> dict:
     """A playoff preview with each side's manager key beside its name."""
     key = lambda n: lookup.get(str(n).strip().lower(), n)
@@ -117,6 +121,85 @@ def preview_model(data: dict, lookup: dict[str, str]) -> dict:
                                 for side in ("higher_seed", "lower_seed") if isinstance(m.get(side), dict)}}
                        for m in data.get("matchups") or []]
     return out
+
+
+def _loads(x, default=None):
+    import json
+    if x is None or (isinstance(x, float) and x != x):
+        return default
+    return json.loads(x) if isinstance(x, str) else x
+
+
+def _num(x):
+    return None if x is None or (isinstance(x, float) and x != x) else float(x)
+
+
+def preview_analysis(season: int, matchups: list[dict], analysis: dict) -> dict | None:
+    """The computed side of a playoff preview (analytics.playoff_preview): every playoff team's
+    profile, comps and bracket odds, the head to head and first-round history of each matchup,
+    and the round results played so far. None when the analysis has nothing for the season."""
+    prof, comps, pairs = (analysis.get(k) for k in ("playoff_profiles", "playoff_comps", "playoff_pairs"))
+    if prof is None or not len(prof) or not (prof["season"] == season).any():
+        return None
+    prof = prof[prof["season"] == season].sort_values("seed")
+    cs = comps[comps["season"] == season] if comps is not None else None
+    teams = []
+    for r in prof.to_dict("records"):
+        mine = cs[cs["manager_key"] == r["manager_key"]].sort_values("rank") if cs is not None else []
+        teams.append({
+            "manager_key": r["manager_key"], "seed": int(r["seed"]), "team": r["team_name"],
+            "record": f"{int(r['wins'])}-{int(r['losses'])}" + (f"-{int(r['ties'])}" if r["ties"] else ""),
+            **{k: _num(r[k]) for k in ("ppg", "papg", "last3", "ceiling", "floor", "sd", "luck_w", "star_share",
+                                       "drafted_share", "odds_semis", "odds_final", "odds_title")},
+            "ppg_rank": int(r["ppg_rank"]), "all_play": [int(r["all_play_w"]), int(r["all_play_l"])],
+            "top_pos": r["top_pos"], "shares": _loads(r["shares"], {}), "top_players": _loads(r["top_players"], []),
+            "path": _loads(r["path"], {}), "profile": _loads(r["resume"], {}), "features": _loads(r["features"], {}),
+            "comp_rate": _loads(r["comp_rate"], {}), "proj": _loads(r["proj"], {}),
+            "comps": [{"season": int(c["comp_season"]), "manager_key": c["comp_manager_key"], "team": c["comp_team"],
+                       "seed": None if c["comp_seed"] is None or c["comp_seed"] != c["comp_seed"] else int(c["comp_seed"]),
+                       "record": c["comp_record"], "ppg": _num(c["comp_ppg"]), "similarity": int(c["similarity"]),
+                       "outcome": c["outcome"], "deep": bool(c["deep"]), "reasons": _loads(c["reasons"], []),
+                       "features": _loads(c["features"], {})}
+                      for c in (mine.to_dict("records") if len(mine) else [])]})
+    first = prof.iloc[0]
+    src = _loads(first["odds_source"], {})
+    out = {"teams": teams, "round_weeks": [int(w) for w in src], "odds_source": src,
+           "trials": __import__("engine.analytics.playoff_preview", fromlist=["TRIALS"]).TRIALS, "matchups": []}
+    pv = pairs[pairs["season"] == season] if pairs is not None else None
+    for m in matchups:
+        hk, lk = (m.get("higher_seed") or {}).get("manager_key"), (m.get("lower_seed") or {}).get("manager_key")
+        row = pv[(pv["higher_key"] == hk) & (pv["lower_key"] == lk)] if pv is not None else []
+        flip = False
+        if not len(row) and pv is not None:
+            row, flip = pv[(pv["higher_key"] == lk) & (pv["lower_key"] == hk)], True
+        if not len(row):
+            out["matchups"].append(None)
+            continue
+        x = row.iloc[0]
+        meets = _loads(x["meetings"], [])
+        if flip:
+            meets = [{**g, "a": g["b"], "b": g["a"]} for g in meets]
+        wp = _num(x["win_prob"])
+        out["matchups"].append({"higher_wins": int(x["lower_wins"] if flip else x["higher_wins"]),
+                                "lower_wins": int(x["higher_wins"] if flip else x["lower_wins"]),
+                                "meetings": meets, "seed_history": _loads(x["seed_history"], {}),
+                                "win_prob": (1 - wp if flip else wp) if wp is not None else None})
+    return out
+
+
+def preview_results(season: int, games) -> list[dict]:
+    """Winners-bracket games of the season played so far, by round (for the bracket)."""
+    if games is None or not len(games):
+        return []
+    po = games[(games["season"] == season) & games["is_playoff"].astype(bool)].sort_values(["week", "game_id"])
+    rounds = []
+    for (week, label), g in po.groupby(["week", "week_label"], sort=True):
+        rounds.append({"week": int(week), "label": label, "games": [
+            {"a": x["team_a_key"], "b": x["team_b_key"], "a_points": round(float(x["team_a_points"]), 2),
+             "b_points": round(float(x["team_b_points"]), 2),
+             "winner": x["team_a_key"] if x["team_a_result"] == "W" else x["team_b_key"]}
+            for x in g.to_dict("records")]})
+    return rounds
 
 
 def index_model(editorial: dict[str, dict]) -> dict:
@@ -158,6 +241,8 @@ def rank_alternatives(files: dict[str, dict]) -> dict[tuple[str, int], set]:
 
 
 def known_fn(files: dict[str, dict], regular_weeks: dict[int, int]):
+    from engine.publish.blurbs import week_markup_before
+
     alts = rank_alternatives(files)
 
     def known(path: str, eng, leg):
@@ -171,6 +256,8 @@ def known_fn(files: dict[str, dict], regular_weeks: dict[int, int]):
         if field in ("ppg_to_date", "last_score") and isinstance(leg, (int, float)) and isinstance(eng, (int, float)) \
                 and leg in (round(eng, 1), float(Decimal(str(eng)).quantize(Decimal("0.1"), ROUND_HALF_UP))):
             return "typed to 1 decimal place (2023 week 15, 2026 week 2)"
+        if isinstance(eng, str) and isinstance(leg, str) and eng != leg and week_markup_before(eng) == leg:
+            return "\"Week N\" highlighted as one stat, the word with its number (Ethan, 2026-12-15)"
         if field in ("last_score", "streak") and leg is None and d.get("week", 0) > regular_weeks.get(d.get("season"), 99):
             return "the end-of-season file left last score and streak blank"
         return None
@@ -225,7 +312,12 @@ class RankingsPublisher:
             outs.append(Output(model_path(name), week_model(view, lookup, hidden, tn, resolve), SCHEMA, VERSION))
         for name, data in R.preview_files(editorial).items():
             outs.append(Output(f"{LEGACY_DIR}/{name}", data))
-            outs.append(Output(model_path(name), preview_model(data, lookup), PREVIEW_SCHEMA, VERSION))
+            model = preview_model(data, lookup)
+            computed = preview_analysis(int(model["season"]), model["matchups"], ctx.analysis)
+            if computed is not None:
+                computed["results"] = preview_results(int(model["season"]), games_table(ctx))
+                model["analysis"] = computed
+            outs.append(Output(model_path(name), model, PREVIEW_SCHEMA, VERSION))
         outs.append(Output(f"{LEGACY_DIR}/manifest.json", R.manifest(editorial)))
         outs.append(Output(f"{MODEL_DIR}/index.json", index_model(editorial), INDEX_SCHEMA, VERSION))
         return outs
