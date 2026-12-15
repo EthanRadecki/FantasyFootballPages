@@ -470,3 +470,30 @@ Picks without an ADP (usually late kickers and defenses) are left out of these.
 - **Matchup of the week:** each of the two teams' projected starting lineup for the week in box-score order (flex slots shown as FLEX), with each starter's NFL opponent ("@PHI" away) from ESPN's pro schedule, projected points to 1 place and the lineup total. The snapshot keeps every team's lineup, so the commissioner can pick the matchup afterwards.
 
 **Legacy differences:** the builder of the computed fields is lost. Before 2026, average rank was the average of the prior weeks (2024 weeks 7 and 8 left it blank); every week now uses the 2026 rule (Ethan, 2026-10-05). Two week files typed PPG and last score to 1 place (2023 week 15, 2026 week 2), and the 2023 end-of-season file left last score and streak blank; the engine fills them. Published 2026 weeks keep their frozen snapshots (draft-day ESPN ADP, the archetype from the retired model, projections and SOS as published, the latter over an early draft of the schedule); new weeks use the rules above.
+
+## Playoff Preview (weekly-rankings.html, a playoff round)
+
+Computed by `engine/analytics/playoff_preview.py` (tables `playoff_profiles`, `playoff_comps`,
+`playoff_pairs`) for every season whose regular season is over and that has an earlier season to
+compare with; published inside each `data/v1/weekly-rankings/<season>-playoff-<round>.json` as
+`analysis`. Everything is as of the end of that regular season (point in time).
+
+- Stat table: record, all-play record, PF/G (league rank), PA/G, last 3 weeks, ceiling (average of
+  the best 3 weeks), floor (worst 3), volatility (SD), luck (actual wins minus the all-play
+  expectation), the round's projection when there is one. Green = better side, red = worse;
+  PA, volatility and luck are not colored.
+- Playoff Profile: career playoff record, titles, playoff PF/G vs regular-season PF/G, all before
+  the season (counted winners-bracket games only).
+- Comps: every earlier team-season. 15 features z-scored inside their season (win %, PF, PA,
+  volatility, ceiling, floor, last-4 form, QB/RB/WR/TE share, drafted share, star power = top-2
+  share, luck, second-half trend), weighted distance, 10% closer when the top scorer plays the same
+  position. Similarity 50 = as far apart as a typical pair. Badges: up to two traits both teams
+  share and stand out on (0.4 SD or more, same side), plus the top-scorer position when it matches.
+  Outcomes name the round a team lost in; "reached the semis" counts semifinal or better.
+- Odds: 50,000 simulated brackets (standard seeding, power-of-two fields). Each round's score is
+  normal around that week's projected best lineup (the playoff-week projection pull, weeks after
+  the regular season through the final scoring period) with the team's own SD; a week without a
+  projection for every team uses regular-season PF/G (`odds_source`). Win probability = the first
+  round in closed form.
+- Head to head: every meeting before this round; seed history = the same seed pairing in the first
+  round of earlier seasons with the same field size.

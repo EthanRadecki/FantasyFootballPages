@@ -264,6 +264,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     from engine.analytics.matchup_history import analyze_matchup_history
     from engine.analytics.records import analyze_records
     from engine.analytics.playoff_odds import analyze_playoff_odds
+    from engine.analytics.playoff_preview import analyze_playoff_preview
     from engine.analytics.position_impact import analyze_position_impact
     from engine.analytics.projected_sos import analyze_projected_sos
     from engine.analytics.regressions import analyze_regressions
@@ -295,6 +296,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                                        odds_cutoff))
     results.update(analyze_playoff_odds({**tables, **results}, exclude, odds_cutoff))
     results.update(analyze_position_impact(tables, results, exclude, odds_cutoff))
+    results.update(analyze_playoff_preview(tables, results, exclude, excluded_games(cfg, "ppg")))
     if "player_stats" in tables and len(tables["player_stats"]):
         results.update(analyze_draft(tables, exclude))
         results.update(analyze_draft_profiles(tables, results, exclude,

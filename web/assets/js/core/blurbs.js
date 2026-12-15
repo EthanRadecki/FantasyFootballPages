@@ -99,6 +99,16 @@ function positions(text, spans) {
   });
 }
 
+/* "Week 7", "weeks 8-14": the whole phrase is one stat, so the word stays with its number. */
+var WEEK = /[Ww]eeks? [0-9]+(?: ?[-\u2013] ?[0-9]+)?/g;
+function weeks(text, spans) {
+  return text.replace(WEEK, function (m, s) {
+    var prev = s ? text[s - 1] : ' ', e = s + m.length, nxt = e < text.length ? text[e] : ' ';
+    if (isWord(prev) || isWord(nxt)) return m;
+    return spans.add('<strong class="hl-stat">' + m + '</strong>', m);
+  });
+}
+
 function numbers(text, spans) {
   return text.replace(NUMBER, function (m, s) {
     var prev = s ? text[s - 1] : ' ', e = s + m.length, nxt = e < text.length ? text[e] : ' ';
@@ -163,6 +173,7 @@ export function formatBlurb(text, vocab, autoKey) {
   text = replaceTerms(text, t.players, spans, true);
   text = replaceTerms(text, t.managers, spans, false);
   text = positions(text, spans);
+  text = weeks(text, spans);
   text = numbers(text, spans);
   if (!explicit && autoKey) {
     var end = firstSentenceEnd(text);
