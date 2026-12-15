@@ -1,0 +1,163 @@
+# Preach Fantasy league config (DRAFT, phase 1)
+#
+# Everything league-specific lives here, never in engine or web code.
+# Validate with:  engine config check leagues/preach/league.yaml
+#
+# Only facts ESPN cannot supply belong here (seasons played, team names, and
+# records come from ESPN). Manager ids come from
+# tools/espn_members.py (run locally; needs your ESPN cookies). They are
+# hashed keys, never raw ESPN member ids (see engine/identity.py).
+
+league:
+  name: Preach Fantasy
+  provider: espn
+  league_id: 9954376
+  first_season: 2020
+  logo:
+    by_season: images/logos/league/preach_logo_{season}.png   # moves to leagues/preach/assets in phase 5
+  credit: { name: Ethan Radecki, url: "https://radeckiethan.github.io" }   # the site footer's "Built by" (optional)
+  conference_labels: { 0: REP, 1: DEM }   # ESPN division id -> the league's conference, stable across seasons
+      # ESPN's division names changed (2020 East/West, 2021-2022 West/East, 2023-2024 AFC/NFC,
+      # 2025 on Republicans/Democrats) but each id kept the same conference
+
+rules:
+  regular_season_weeks:
+    default: 14
+    2020: 13
+    2021: 13
+  playoff_rounds:                      # playoff week -> round name
+    2020: { 14: "The Round of 15", 15: Quarterfinals, 16: Semifinals, 17: Championship }
+    2021: { 14: Wild Card, 15: Quarterfinals, 16: Semifinals, 17: Championship }
+    default: [Quarterfinals, Semifinals, Championship]   # the weeks right after the regular season
+  faab_budget: 300                     # resets annually, tradeable
+
+managers:
+  - name: Ethan Radecki
+    id: m_75b9d7bd54e4
+    colors: { dark: "#985e0f", light: "#ea9a2e" }
+    logo: images/logos/Radecki.png
+    championship_logos: { 2020: images/logos/Radecki2020.png }
+  - name: Carmine Pittelli
+    id: m_38b34b353385
+    aliases: ["Carmine Pittelli Jr."]
+    colors: { dark: "#3a261d", light: "#541821" }
+    logo: images/logos/Pittelli.png
+    championship_logos: { 2023: images/logos/Pittelli2023.png }
+  - name: Charlie Gorman
+    id: m_c4d1975f03ad
+    colors: { dark: "#28843a", light: "#28843a" }
+    logo: images/logos/Gorman.png
+  - name: Aidan Quigley
+    id: m_51ea22569640
+    colors: { dark: "#c53016", light: "#eb644c" }
+    logo: images/logos/Quigley.png
+  - name: Brandon Hancock
+    id: m_4a52e2a2e6e5
+    colors: { dark: "#416cab", light: "#4875b9" }
+    logo: images/logos/Hancock.png
+  - name: Ryan McQuaid
+    id: m_a4c987aba844
+    aliases: ["Ryan P McQuaid"]
+    colors: { dark: "#bd0517", light: "#d76974" }
+    logo: images/logos/McQuaid.png
+  - name: Cole Maney
+    id: m_22dd02175159
+    colors: { dark: "#ba4b15", light: "#f7cdb9" }
+    logo: images/logos/Maney.png
+  - name: Baylen Slansky
+    id: m_a3c2ab27d35f
+    colors: { dark: "#7269aa", light: "#776aad" }
+    logo: images/logos/Slansky.png
+    championship_logos: { 2024: images/logos/Slansky2024.png }
+  - name: Deniz Bileydi
+    id: m_e81d820d1e00
+    colors: { dark: "#68733c", light: "#8d9b51" }
+    logo: images/logos/Bileydi.png
+  - name: Quin Gegwich
+    id: m_7ed79619b0f3
+    colors: { dark: "#131313", light: "#131313" }
+    logo: images/logos/Gegwich.png
+  - name: Anthony Kelly
+    id: m_96ee73f629d3
+    colors: { dark: "#7f6647", light: "#cdbca6" }
+    logo: images/logos/Kelly.png
+    championship_logos: { 2022: images/logos/Kelly2022.png, 2025: images/logos/Kelly2025.png }
+  - name: Ben Castaldo
+    id: m_62a1c51cd79d
+    colors: { dark: "#404c5b", light: "#404c5b" }
+    logo: images/logos/Castaldo.png
+    championship_logos: { 2021: images/logos/Castaldo2021.png }
+  - name: Max Malich
+    id: m_1059f12c11ca
+    colors: { dark: "#696969", light: "#888888" }
+    logo: images/logos/Malich.png
+  - name: Andrew Root
+    id: m_290a0ee24b35
+    colors: { dark: "#2d5375", light: "#4c82af" }
+    logo: images/logos/Root.png
+  - name: Thomas Sullivan
+    id: m_5279cf075c90
+    aliases: ["Michael Sullivan"]      # name on the ESPN account
+  - name: William Serafin
+    id: m_c94c4a7c87bf
+
+# Colors: the site uses two palettes. "dark" is the one most pages use;
+# "light" is the full-name palette on index and managers. Three stray values
+# (Gorman #9f8bc2, Gegwich #ad1f15, McQuaid #dfc983) are page-level
+# inconsistencies, fixed in phase 4 when pages read colors from here.
+# championship_logos: the alternate logo a manager earned by winning that season.
+
+corrections:
+  draft_order:    # true draft order, slot 1 first, where ESPN's is wrong
+    2021: [andrew-root, deniz-bileydi, ben-castaldo, charlie-gorman, baylen-slansky, ryan-mcquaid, cole-maney,
+           ethan-radecki, carmine-pittelli, aidan-quigley, max-malich, brandon-hancock, quin-gegwich, anthony-kelly]
+           # drafted offline; ESPN has the right players on the right managers, but its pick
+           # numbers come from the wrong order (e.g. Kelce was Kelly's 14th pick, not 2nd)
+  draft_pick_owners:   # picks traded during the draft that ESPN still credits to the original owner
+    2026: { 92: ethan-radecki, 105: ethan-radecki, 98: deniz-bileydi, 99: deniz-bileydi }
+          # Radecki and Bileydi swapped their 7th and 8th round picks
+
+analysis:
+  record_games: [regular_season, winners_bracket]   # consolation games never count toward records or stats
+  exclude_managers: [thomas-sullivan, william-serafin]   # 2020-only: counted in every calculation, hidden from view
+  playoff_odds:
+    cutoff: 8     # top 8 count as making the playoffs (real brackets: 15 teams in 2020, 9 in 2021, 8 since)
+  exclude_games:
+    - { manager: ben-castaldo, season: 2024, week: 14, from: [ppg] }   # sat lineup; loss still counts
+  adp:
+    library: fantasypros_ppr    # engine/data/adp/: market ADP by season, PPR, for seasons without a draft-day ESPN copy
+    snapshot_max_days: 3        # ESPN's own ADP is used only if engine pull saved it within 3 days of the draft
+
+legacy:                             # Stage A (docs/PUBLISH_PLAN.md); removed at cutover (phase 6)
+  site_template: true               # build dist/ on the current site files and write their legacy data views
+  golden_dir: engine/tests/golden   # the legacy files `--verify` checks the engine against
+
+features:
+  weekly_rankings: true
+  champions_gallery: true
+
+theme:
+  fonts: { body: Outfit, display: Playfair Display }
+  season_colors:            # primary color per season; page-specific shades move here in phase 4
+    2020: "#a4969d"
+    2021: "#8a93ab"
+    2022: "#d8b28e"
+    2023: "#bf8f8f"
+    2024: "#9aadae"
+    2025: "#a9b88b"
+    2026: "#c292b8"
+  season_accents:           # a text-safe darker shade of each season color: the weekly rankings page's accent
+    2020: "#77676f"         # for that season (optional; default: the site's accent)
+    2021: "#5f6984"
+    2022: "#916032"
+    2023: "#9a5858"
+    2024: "#5c7172"
+    2025: "#617044"
+    2026: "#9b4d8b"
+  champion_tints:           # the champions page card tint per season (optional; default: the champion's dark color)
+    2020: "#ea7988"
+    2021: "#254bae"
+    2022: "#21459a"
+    2023: "#e3a748"
+    2024: "#736ba6"
+    2025: "#333148"
