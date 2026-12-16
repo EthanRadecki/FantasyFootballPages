@@ -160,3 +160,44 @@ def test_preview_model_gets_the_computed_side():
     assert preview_analysis(2019, matchups, analysis) is None
     rounds = preview_results(2025, analysis["games"])
     assert [len(r["games"]) for r in rounds] == [2, 1]
+
+
+def test_projection_override_takes_a_player_out_of_the_lineup():
+    tables, results, keys = _league()
+    live = results["manager_seasons"][results["manager_seasons"]["season"] == 2026]
+    k0 = live.sort_values("playoff_seed")["manager_key"].iloc[0]
+    rows = []
+    for week in (7, 8):
+        for k in live["manager_key"]:
+            for pos in ("QB", "RB", "WR"):
+                rows.append({"season": 2026, "week": week, "source": "roster", "team_id": 1, "manager_key": k,
+                             "player_id": hash((k, pos)) % 10_000, "player_name": pos, "position": pos, "slot": pos,
+                             "projected_points": 40.0})
+    tables["projections"] = pd.DataFrame(rows)
+    rb = hash((k0, "RB")) % 10_000
+    ov = [{"player_id": rb, "season": 2026, "from_week": 8, "to_week": None, "points": 0.0, "name": "Some Back", "note": "retired"}]
+    prof = PP.analyze_playoff_preview(tables, results, overrides=ov)["playoff_profiles"]
+    me = prof[(prof["season"] == 2026) & (prof["manager_key"] == k0)].iloc[0]
+    assert json.loads(me["proj"]) == {"7": 120.0, "8": 80.0}        # week 7 untouched, week 8 without him
+    assert [a["week"] for a in json.loads(me["adjustments"])] == [8]
+    other = prof[(prof["season"] == 2026) & (prof["manager_key"] != k0)]
+    assert all(json.loads(a) == [] for a in other["adjustments"])
+
+
+def test_projection_overrides_config():
+    from engine.config import projection_overrides
+    cfg = {"analysis": {"projection_overrides": [{"player_id": 4596448, "name": "Bucky Irving", "season": 2026,
+                                                  "from_week": 15, "points": 0, "note": "retired"}]}}
+    assert projection_overrides(cfg) == [{"player_id": 4596448, "season": 2026, "from_week": 15, "to_week": None,
+                                          "points": 0.0, "same_as_week": None, "name": "Bucky Irving", "note": "retired"}]
+    assert projection_overrides({}) == []
+
+
+def test_projection_override_can_copy_another_weeks_projection():
+    proj = pd.DataFrame([{"season": 2026, "week": w, "source": "roster", "manager_key": "m_000000000001",
+                          "player_id": 9, "projected_points": p} for w, p in ((15, 14.0), (16, 3.0), (17, 2.5))])
+    ov = [{"player_id": 9, "season": 2026, "from_week": 16, "to_week": 17, "points": None, "same_as_week": 15,
+           "name": "Backup", "note": "starting now"}]
+    out, applied = PP.apply_overrides(proj, ov)
+    assert out.set_index("week")["projected_points"].to_dict() == {15: 14.0, 16: 14.0, 17: 14.0}
+    assert [(a["week"], a["points"]) for a in applied] == [(16, 14.0), (17, 14.0)]
