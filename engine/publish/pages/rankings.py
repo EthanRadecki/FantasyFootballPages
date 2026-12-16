@@ -155,6 +155,7 @@ def preview_analysis(season: int, matchups: list[dict], analysis: dict) -> dict 
             "top_pos": r["top_pos"], "shares": _loads(r["shares"], {}), "top_players": _loads(r["top_players"], []),
             "path": _loads(r["path"], {}), "profile": _loads(r["resume"], {}), "features": _loads(r["features"], {}),
             "comp_rate": _loads(r["comp_rate"], {}), "proj": _loads(r["proj"], {}),
+            "adjustments": _loads(r.get("adjustments"), []),
             "comps": [{"season": int(c["comp_season"]), "manager_key": c["comp_manager_key"], "team": c["comp_team"],
                        "seed": None if c["comp_seed"] is None or c["comp_seed"] != c["comp_seed"] else int(c["comp_seed"]),
                        "record": c["comp_record"], "ppg": _num(c["comp_ppg"]), "similarity": int(c["similarity"]),

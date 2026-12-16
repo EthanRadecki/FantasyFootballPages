@@ -45,6 +45,22 @@ def excluded_games(cfg: dict[str, Any], scope: str) -> set[tuple[int, int, str]]
             if scope in (g.get("from") or []) and g.get("manager") in keys}
 
 
+def projection_overrides(cfg: dict[str, Any]) -> list[dict]:
+    """analysis.projection_overrides: ESPN projections replaced by hand when ESPN is stale (a player
+    retired or ruled out before ESPN caught up). Each: player_id, season, from_week (default 1),
+    to_week (default: every later week), then either points (default 0) or same_as_week (use ESPN's
+    projection for him that week instead), and name and note for the page."""
+    out = []
+    for o in (cfg.get("analysis") or {}).get("projection_overrides") or []:
+        out.append({"player_id": int(o["player_id"]), "season": int(o["season"]),
+                    "from_week": int(o.get("from_week", 1)), "to_week": int(o["to_week"]) if o.get("to_week") else None,
+                    "points": None if o.get("same_as_week") else float(o.get("points", 0)),
+                    "same_as_week": int(o["same_as_week"]) if o.get("same_as_week") else None,
+                    "name": str(o.get("name") or o["player_id"]),
+                    "note": str(o.get("note") or "")})
+    return out
+
+
 @dataclass
 class ConfigReport:
     errors: list[str]
@@ -141,6 +157,13 @@ def validate_config(cfg: dict[str, Any]) -> ConfigReport:
     for i, g in enumerate(analysis.get("exclude_games") or []):
         if g.get("manager") not in slugs:
             errors.append(f"analysis.exclude_games[{i}]: unknown manager '{g.get('manager')}'")
+    for i, o in enumerate(analysis.get("projection_overrides") or []):
+        if not isinstance(o, dict) or not isinstance(o.get("player_id"), int) or not isinstance(o.get("season"), int):
+            errors.append(f"analysis.projection_overrides[{i}]: needs a whole-number player_id and season")
+        elif not isinstance(o.get("points", 0), (int, float)) or isinstance(o.get("points", 0), bool):
+            errors.append(f"analysis.projection_overrides[{i}]: points must be a number")
+        elif "same_as_week" in o and (not isinstance(o["same_as_week"], int) or "points" in o):
+            errors.append(f"analysis.projection_overrides[{i}]: same_as_week is a week number, used instead of points")
     cutoff = (analysis.get("playoff_odds") or {}).get("cutoff")
     if cutoff is not None and (not isinstance(cutoff, int) or isinstance(cutoff, bool) or cutoff < 1):
         errors.append(f"analysis.playoff_odds.cutoff: '{cutoff}' must be a positive whole number")

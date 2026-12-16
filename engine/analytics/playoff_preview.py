@@ -35,7 +35,9 @@ winner of 1 v N meets the winner of the middle pair): 50,000 simulated brackets.
 score in a round is normal around its projected total for that round's week (best projected
 lineup from the playoff-week projection pull) with its own regular-season SD. A week without a
 usable projection for every team uses each team's regular-season PF/G instead, recorded in
-odds_source. win_prob is the first round's probability in closed form from the same numbers.
+odds_source. Hand overrides (league.yaml analysis.projection_overrides, for a player ESPN has not
+caught up on) replace his projection before the lineups are filled, and are listed per team in
+adjustments. win_prob is the first round's probability in closed form from the same numbers.
 """
 
 from __future__ import annotations
@@ -62,7 +64,7 @@ POSITIONS = ["QB", "RB", "WR", "TE", "K", "D/ST"]
 PROFILE_COLUMNS = ["season", "manager_key", "seed", "hidden", "team_name", "wins", "losses", "ties", "games", "ppg",
                    "papg", "ppg_rank", "last3", "ceiling", "floor", "sd", "luck_w", "all_play_w", "all_play_l",
                    "star_share", "drafted_share", "top_pos", "shares", "top_players", "path", "resume", "features",
-                   "comp_rate", "odds_semis", "odds_final", "odds_title", "proj", "odds_source"]
+                   "comp_rate", "odds_semis", "odds_final", "odds_title", "proj", "odds_source", "adjustments"]
 COMP_COLUMNS = ["season", "manager_key", "rank", "comp_season", "comp_manager_key", "comp_team", "comp_seed",
                 "comp_record", "comp_ppg", "similarity", "outcome", "deep", "reasons", "features"]
 PAIR_COLUMNS = ["season", "higher_key", "lower_key", "higher_seed", "lower_seed", "higher_wins", "lower_wins",
@@ -189,15 +191,46 @@ def _resume(key: str, season: int, ms: pd.DataFrame, po: pd.DataFrame, reg_all: 
             "rs_ppg": round(float(rs.mean()), 1) if len(rs) else None}
 
 
-def playoff_week_totals(tables: dict) -> pd.DataFrame:
+def apply_overrides(proj: pd.DataFrame, overrides: list[dict]) -> tuple[pd.DataFrame, list[dict]]:
+    """Hand overrides of ESPN projections (config.projection_overrides): set the player's projection
+    for the weeks named. Returns the projections and, per override and week, which team rostered the
+    player (None when nobody did)."""
+    applied = []
+    if not overrides or proj is None or not len(proj):
+        return proj, applied
+    proj = proj.copy()
+    for o in overrides:
+        last = o["to_week"] if o["to_week"] is not None else 10 ** 6
+        hit = (proj["player_id"] == o["player_id"]) & (proj["season"] == o["season"]) & proj["week"].between(o["from_week"], last)
+        if not hit.any():
+            continue
+        points = o.get("points")
+        if o.get("same_as_week"):            # ESPN's projection for him in another week
+            src = proj[(proj["player_id"] == o["player_id"]) & (proj["season"] == o["season"])
+                       & (proj["week"] == o["same_as_week"]) & proj["projected_points"].notna()]
+            if not len(src):
+                continue
+            points = float(src["projected_points"].iloc[0])
+            hit &= proj["week"] != o["same_as_week"]
+        proj.loc[hit, "projected_points"] = points
+        on = proj[hit & (proj["source"] == "roster")]
+        for week, g in proj[hit].groupby("week"):
+            keys = sorted(set(on[on["week"] == week]["manager_key"].dropna()))
+            applied.append({"season": o["season"], "week": int(week), "player_id": o["player_id"], "name": o["name"],
+                            "points": round(points, 2), "note": o["note"], "manager_key": keys[0] if keys else None})
+    return proj, applied
+
+
+def playoff_week_totals(tables: dict, overrides: list[dict] | None = None) -> pd.DataFrame:
     """(season, week, manager_key, proj_points, coverage) for playoff weeks in the projection pull:
-    each team's best projected lineup (analytics.projected_sos rules)."""
+    each team's best projected lineup (analytics.projected_sos rules), after any hand overrides."""
     from engine.analytics.projected_sos import _fill, _slots
     proj, se = tables.get("projections"), tables["seasons"].set_index("season")
     cols = ["season", "week", "manager_key", "proj_points", "coverage"]
     if proj is None or not len(proj):
         return pd.DataFrame(columns=cols)
     proj = proj[proj["week"] > proj["season"].map(se["regular_season_periods"])]
+    proj, _ = apply_overrides(proj, overrides or [])
     out = []
     for (season, week), wk in proj.groupby(["season", "week"]):
         slots = _slots(tables, int(season))
@@ -245,7 +278,7 @@ def simulate(pairs: list[tuple[int, int]], mu: list[dict], sd: dict, trials: int
 
 
 def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozenset(),
-                            excluded_games: set = frozenset()) -> dict[str, pd.DataFrame]:
+                            excluded_games: set = frozenset(), overrides: list[dict] | None = None) -> dict[str, pd.DataFrame]:
     ms, games = results.get("manager_seasons"), results.get("games")
     empty = {"playoff_profiles": pd.DataFrame(columns=PROFILE_COLUMNS),
              "playoff_comps": pd.DataFrame(columns=COMP_COLUMNS),
@@ -273,7 +306,10 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
     w = np.array(list(FEATURES.values()))
     po = games[games["is_playoff"].astype(bool)]
     outcomes = _outcomes(ms, po)
-    ptw = playoff_week_totals(tables)
+    ptw = playoff_week_totals(tables, overrides)
+    proj_all = tables.get("projections")
+    applied = apply_overrides(proj_all[proj_all["week"] > proj_all["season"].map(se["regular_season_periods"])], overrides or [])[1] \
+        if proj_all is not None and len(proj_all) else []
 
     profiles, comps, pairs_out = [], [], []
     for season in sorted(T["season"].unique()):
@@ -373,7 +409,9 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
                 "odds_final": round(o[-2], 4) if o and len(o) >= 2 else None,
                 "odds_title": round(o[-1], 4) if o else None,
                 "proj": _j({str(wk): round(m[seed], 2) for wk, m in zip(rweeks, mu)}),
-                "odds_source": _j(src)})
+                "odds_source": _j(src),
+                "adjustments": _j([{k: a[k] for k in ("week", "player_id", "name", "points", "note")}
+                                   for a in applied if a["season"] == season and a["manager_key"] == r.manager_key])})
 
         # every pair in the field: head to head, first-round seed history, first-round win probability
         size = len(seeds)

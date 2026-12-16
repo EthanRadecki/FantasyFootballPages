@@ -271,7 +271,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     from engine.analytics.schedule import analyze_schedule
     from engine.analytics.trades import analyze_trades
     from engine.analytics.waivers import analyze_waivers
-    from engine.config import conference_labels, excluded_games, excluded_manager_keys
+    from engine.config import conference_labels, excluded_games, excluded_manager_keys, projection_overrides
     from engine.store import canonical_dir, read_tables, write_tables
 
     cfg = load_config(args.path)
@@ -296,7 +296,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                                        odds_cutoff))
     results.update(analyze_playoff_odds({**tables, **results}, exclude, odds_cutoff))
     results.update(analyze_position_impact(tables, results, exclude, odds_cutoff))
-    results.update(analyze_playoff_preview(tables, results, exclude, excluded_games(cfg, "ppg")))
+    results.update(analyze_playoff_preview(tables, results, exclude, excluded_games(cfg, "ppg"),
+                                            projection_overrides(cfg)))
     if "player_stats" in tables and len(tables["player_stats"]):
         results.update(analyze_draft(tables, exclude))
         results.update(analyze_draft_profiles(tables, results, exclude,
