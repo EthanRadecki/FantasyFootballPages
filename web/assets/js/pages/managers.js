@@ -1,11 +1,16 @@
-/* Manager Profiles: one pill per visible manager, and a career dashboard for the one selected
-   (?manager=<name or slug> selects one on load).
+/* Manager Profiles: one tile per visible manager, and a dashboard for the one selected
+   (?manager=<name or slug> selects one on load; &compare=<name> opens compare mode).
 
-   Reads config.json, data/v1/index.json (the pills' records and the career ranks),
-   data/v1/managers/<key>.json (everything on the dashboard), data/v1/weekly-rankings/ (the power
-   ranking trajectory, when the league has weekly rankings) and data/v1/headshots.json (desktop only).
-   Ported from the Stage A page with the same layout, charts and colors (decision 7.14); the numbers
-   are the engine's. */
+   One season switch (Career or a season) drives the stat cards, the scouting report, head-to-head,
+   the player sections, the scoring charts, the power ranking trajectory, the draft fingerprint and the
+   draft board. The season table, performance over time and schedule luck always show every season and
+   highlight the one picked. Compare mode loads a second manager: both values on every stat card (the
+   better one green), a second bar in the scouting report, a second radar, and their games together.
+
+   Reads config.json, data/v1/index.json (the tiles' records), data/v1/home.json (the scouting report's
+   ranks and luck, optional), data/v1/managers/<key>.json (everything on the dashboard),
+   data/v1/weekly-rankings/ (the power ranking trajectory, when the league has weekly rankings) and
+   data/v1/headshots.json (desktop only). */
 
 import { config, load, show } from '../core/data.js';
 import { managers } from '../core/managers.js';
@@ -27,7 +32,10 @@ var IS_MOBILE = window.matchMedia('(max-width: 768px)').matches;
 
 var S = {
   cfg: null, mgr: null, index: null, board: {}, headshots: null, models: {}, rankings: null,
-  key: null, model: null, charts: {},
+  key: null, model: null, charts: {}, home: null,
+  season: 'career',          // the one season switch: 'career' or a season number
+  cmpKey: null, cmp: null,   // compare mode: the second manager and their model
+  opp: null,                 // the opponent whose games the head-to-head panel lists
   fp: 'career',
   bsw: { pos: 'ALL', year: 'career' },
   fl: { pos: 'ALL', year: 'career', sort: 'total_points', dir: 'desc', page: 1 },
@@ -57,12 +65,6 @@ function rankTier(rank, n) {
 function tierColor(tier, alpha) {
   return { good: 'rgba(90,138,90,', mid: 'rgba(212,175,55,', bad: 'rgba(168,90,90,' }[tier] + alpha + ')';
 }
-function getRankColor(rank, total) {
-  var norm = total > 1 ? (rank - 1) / (total - 1) : 0;
-  if (norm <= 0.35) return 'background:rgba(90,138,90,0.15);color:#5a8a5a;';
-  if (norm <= 0.65) return 'background:rgba(212,175,55,0.12);color:#a89030;';
-  return 'background:rgba(168,90,90,0.15);color:#a85a5a;';
-}
 function pct(w, l, t) { var n = w + l + (t || 0); return n ? (w + (t || 0) / 2) / n : 0; }
 function record(w, l, t) { return w + '-' + l + (t ? '-' + t : ''); }
 function seasonPill(season) {
@@ -85,13 +87,12 @@ function drawPills() {
   (S.index.leaderboard || []).forEach(function (r) { rows[r.manager_key] = r; });
   var list = S.mgr.visible.slice().sort(function (a, b) { return a.short.localeCompare(b.short); });
   grid.innerHTML = list.map(function (m) {
-    var accent = (m.colors && m.colors.light) || C_ACCENT, text = (m.colors && m.colors.dark) || accent;
+    var accent = (m.colors && m.colors.light) || C_ACCENT;
     var r = rows[m.key];
-    return '<div class="mgr-pill glass" data-key="' + esc(m.key) + '" style="--mgr-accent:' + accent +
-      ';--mgr-accent-rgb:' + rgb(accent) + ';--mgr-accent-text:' + text + ';">' +
+    return '<button type="button" class="mgr-pill" data-key="' + esc(m.key) + '" style="--tint:' + accent + ';">' +
       (m.logo ? '<img class="mgr-logo" src="' + esc(url(m.logo)) + '" alt="" onerror="this.remove()">' : '') +
-      '<div class="mgr-name">' + esc(m.name) + '</div>' +
-      '<div class="mgr-quick">' + (r ? record(r.wins, r.losses, r.ties) + ' · ' + fixed(r.win_pct, 3) : '--') + '</div></div>';
+      '<span class="mgr-name">' + esc(m.name) + '</span>' +
+      '<span class="mgr-quick">' + (r ? record(r.wins, r.losses, r.ties) : '--') + '</span></button>';
   }).join('');
   grid.querySelectorAll('.mgr-pill').forEach(function (el) {
     el.addEventListener('click', function () { select(el.dataset.key, true); });
@@ -99,51 +100,253 @@ function drawPills() {
 }
 
 function drawHeader(m) {
-  var key = m.manager_key, c = m.career, row = S.board[key] || {}, ranks = row.ranks || {}, n = teams();
+  var key = m.manager_key, c = m.career;
+  var latest = m.seasons.slice().sort(function (a, b) { return b.season - a.season; })[0] || {};
+  var titles = (c.champion_seasons || []);
   document.getElementById('profile-name').textContent = S.mgr.name(key);
-  document.getElementById('profile-subtitle').textContent = c.seasons + ' seasons (' + c.first_season + '-' + c.last_season + ')';
+  document.getElementById('profile-subtitle').textContent = [count(c.seasons, 'season'),
+    titles.length ? titles.join(', ') + ' champion' : null, latest.team_name].filter(Boolean).join(' · ');
   var logo = document.getElementById('profile-logo');
   logo.src = S.mgr.logo(key) || '';
-  logo.style.visibility = S.mgr.logo(key) ? '' : 'hidden';
-  document.getElementById('profile-badges').innerHTML = (c.champion_seasons || []).map(function (y) {
-    return '<span class="champ-badge">&#127942; ' + y + '</span>';
-  }).join(' ');
-  var set = function (id, v) { document.getElementById(id).textContent = v; };
-  set('stat-wins', c.wins); set('stat-losses', c.losses); set('stat-winpct', fixed(c.win_pct, 3));
-  set('stat-playoffs', c.playoffs); set('stat-champs', c.championships); set('stat-pfg', fixed(c.avg_pf_per_game, 1));
-  [['rank-wins', ranks.wins], ['rank-losses', ranks.losses], ['rank-winpct', ranks.win_pct],
-   ['rank-playoffs', ranks.playoffs], ['rank-pfg', ranks.avg_pf_per_game]].forEach(function (x) {
-    var el = document.getElementById(x[0]);
-    el.textContent = x[1] ? '#' + x[1] : '';
-    el.style.cssText = x[1] ? getRankColor(x[1], n) : '';
-  });
-  ['best', 'worst'].forEach(function (side) {
-    var r = m.rivals && m.rivals[side];
-    document.getElementById('rival-' + side + '-name').textContent = r ? S.mgr.name(r.opponent_key) : 'N/A';
-    document.getElementById('rival-' + side + '-record').textContent = r ?
-      record(r.wins, r.losses, r.ties) + ' (' + (r.win_pct * 100).toFixed(1) + '%)' : '';
-    var img = document.getElementById('rival-' + side + '-logo');
-    var src = r ? S.mgr.logo(r.opponent_key) : null;
-    img.src = src || '';
-    img.style.visibility = src ? '' : 'hidden';
-  });
+  logo.style.display = S.mgr.logo(key) ? '' : 'none';
+  document.querySelector('.profile-header').style.setProperty('--tint', S.mgr.color(key, 'light') || C_ACCENT);
+}
+
+function count(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); }
+
+/* every season, newest first, the picked one highlighted */
+function drawSeasonTable(m) {
   var tbody = document.querySelector('#season-table tbody');
   tbody.innerHTML = m.seasons.slice().sort(function (a, b) { return b.season - a.season; }).map(function (s) {
     var diff = s.point_diff_per_game || 0;
     var made = s.made_playoffs === true || s.made_playoffs === 1;
     var tier = s.pf_rank ? rankTier(s.pf_rank, (seasonInfo(S.cfg, s.season) || {}).team_count) : '';
-    return '<tr><td class="val-bold">' + s.season + '</td><td>' + esc(s.team_name || '') + '</td>' +
+    return '<tr' + (S.season === s.season ? ' class="row-picked"' : '') + '><td class="val-bold">' + s.season + '</td><td>' + esc(s.team_name || '') + '</td>' +
       '<td>' + record(s.wins, s.losses, s.ties) + '</td>' +
       '<td class="val-bold">' + fixed(pct(s.wins, s.losses, s.ties), 3) + '</td>' +
       '<td class="' + (tier ? 'cell-' + tier : '') + '">' + fixed(s.pf_per_game, 1) + '</td>' +
       '<td>' + fixed(s.pa_per_game, 1) + '</td>' +
       '<td class="' + (diff >= 0 ? 'val-green' : 'val-red') + '">' + (diff >= 0 ? '+' : '') + diff.toFixed(1) + '</td>' +
       '<td>' + (s.draft_slot != null ? s.draft_slot : '') + '</td>' +
-      '<td>' + (made ? '<span class="playoff-yes">&#10003;</span>' : '<span class="playoff-no">&#10007;</span>') + '</td></tr>';
+      '<td>' + esc(playoffResult(m, s.season).text) + '</td></tr>';
   }).join('');
 }
 
+// ---------------------------------------------------------------- season switch, compare, cards
+
+function signed1(v, places) {
+  if (v == null || isNaN(v)) return '';
+  var t = Number(v).toFixed(places);
+  if (/^-0\.?0*$/.test(t)) t = t.slice(1);
+  return (Number(t) > 0 ? '+' : '') + t;
+}
+
+/* How a season ended: "Champion", "<Round> Loss", "Missed Playoffs"; the live season: "Seed N · still
+   alive" until a loss, "Season in progress" before the playoff field is set. depth orders the results
+   (compare mode greens the deeper run). */
+function playoffResult(m, season) {
+  var s = m.seasons.find(function (x) { return x.season === season; });
+  if (!s) return { text: '', depth: null };
+  var info = seasonInfo(S.cfg, season) || {};
+  var games = (m.playoff_weeks || []).filter(function (w) { return w.season === season; }).sort(function (a, b) { return a.week - b.week; });
+  var wins = games.filter(function (w) { return w.result === 'W'; }).length;
+  var round = function (r) { return String(r || 'Playoffs').replace(/^The /, ''); };
+  if (s.champion === true) return { text: 'Champion', depth: 100 };
+  var last = games[games.length - 1];
+  if (last && last.result === 'L') return { text: round(last.round) + ' Loss', depth: 1 + wins };
+  if (info.live) {
+    var regDone = (info.last_completed_week || 0) >= (info.regular_season_weeks || 99);
+    if (games.length || (regDone && s.playoff_seed != null && s.playoff_seed <= (info.playoff_team_count || 99))) {
+      return { text: (s.playoff_seed != null ? 'Seed ' + s.playoff_seed + ' · ' : '') + 'still alive', depth: 1.5 + wins };
+    }
+    return regDone ? { text: 'Missed Playoffs', depth: 0 } : { text: 'Season in progress', depth: null };
+  }
+  if (s.made_playoffs === true || s.made_playoffs === 1) return { text: 'Made Playoffs', depth: 1 + wins };
+  return { text: 'Missed Playoffs', depth: 0 };
+}
+
+function skillRows(season) {
+  var h = S.home || {};
+  return season === 'career' ? (h.skills || []) : ((h.season_skills || {})[String(season)] || []);
+}
+function skillOf(key, season) {
+  return skillRows(season).find(function (r) { return r.manager_key === key; }) || null;
+}
+
+function playedSeasons(m) { return m.seasons.map(function (s) { return s.season; }).sort(function (a, b) { return a - b; }); }
+
+function drawSeasonBar(m) {
+  var bar = document.getElementById('season-bar');
+  var list = ['career'].concat(playedSeasons(m));
+  if (S.season !== 'career' && list.indexOf(S.season) === -1) S.season = 'career';
+  bar.innerHTML = list.map(function (v) {
+    return '<button type="button" class="season-btn' + (S.season === v ? ' active' : '') + '" data-season="' + v + '">' +
+      esc(v === 'career' ? 'Career' : seasonLabel(S.cfg, v)) + '</button>';
+  }).join('');
+  bar.querySelectorAll('[data-season]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      S.season = b.dataset.season === 'career' ? 'career' : Number(b.dataset.season);
+      bar.querySelectorAll('[data-season]').forEach(function (x) { x.classList.toggle('active', x === b); });
+      renderSeasonParts();
+    });
+  });
+}
+
+function drawCompareSelect() {
+  var sel = document.getElementById('compare-select');
+  var list = S.mgr.visible.filter(function (m) { return m.key !== S.key; }).sort(function (a, b) { return a.short.localeCompare(b.short); });
+  if (S.cmpKey && !list.some(function (m) { return m.key === S.cmpKey; })) { S.cmpKey = null; S.cmp = null; }
+  sel.innerHTML = '<option value="">Nobody</option>' + list.map(function (m) {
+    return '<option value="' + esc(m.key) + '"' + (m.key === S.cmpKey ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+  }).join('');
+}
+
+function setCompare(key) {
+  S.cmpKey = key || null;
+  S.cmp = null;
+  var header = document.querySelector('.profile-header');
+  header.classList.toggle('comparing', !!key);
+  if (!key) { renderSeasonParts(); return; }
+  S.opp = key;
+  var model = S.models[key] || (S.models[key] = load('data/v1/managers/' + key + '.json'));
+  model.then(function (data) {
+    if (S.cmpKey !== key) return;
+    S.cmp = data;
+    renderSeasonParts();
+  }).catch(function (err) { console.error(err); });
+}
+
+/* the stat cards: career or the picked season; in compare mode both values, the better one green */
+function cardValues(m, season) {
+  if (!m) return null;
+  var key = m.manager_key;
+  if (season === 'career') {
+    var c = m.career, sk = skillOf(key, 'career');
+    return [
+      [record(c.wins, c.losses, c.ties), c.win_pct], [fixed(c.win_pct, 3).replace(/^0/, ''), c.win_pct],
+      [fixed(c.avg_pf_per_game, 1), c.avg_pf_per_game], [String(c.playoffs), c.playoffs],
+      [String(c.championships), c.championships], sk && sk.luck != null ? [signed1(sk.luck, 1), sk.luck] : ['-', null]];
+  }
+  var s = m.seasons.find(function (x) { return x.season === season; });
+  if (!s) return null;
+  var p = pct(s.wins, s.losses, s.ties), po = playoffResult(m, season), sk2 = skillOf(key, season);
+  return [[record(s.wins, s.losses, s.ties), p], [fixed(p, 3).replace(/^0/, ''), p], [fixed(s.pf_per_game, 1), s.pf_per_game],
+          [po.text, po.depth], sk2 && sk2.luck != null ? [signed1(sk2.luck, 1), sk2.luck] : ['-', null]];
+}
+
+function drawCards() {
+  var labels = S.season === 'career' ? ['Record', 'Win %', 'PF / game', 'Playoffs', 'Titles', 'Luck / year']
+    : ['Record', 'Win %', 'PF / game', 'Playoffs', 'Luck'];
+  var a = cardValues(S.model, S.season), b = S.cmp ? cardValues(S.cmp, S.season) : null;
+  var aTint = S.mgr.color(S.key, 'light') || C_ACCENT, bTint = S.cmpKey ? S.mgr.color(S.cmpKey, 'light') || C_ACCENT : null;
+  document.getElementById('stat-cards').innerHTML = labels.map(function (label, i) {
+    var x = a && a[i], y = b && b[i];
+    var aWin = x && y && x[1] != null && y[1] != null && x[1] > y[1], bWin = x && y && x[1] != null && y[1] != null && y[1] > x[1];
+    var val = function (v, win, tint, who) {
+      return '<span class="stat-val' + (String(v[0]).length > 9 ? ' stat-val-long' : '') + (b ? ' stat-val-cmp' : '') + (win ? ' better' : '') +
+        '" style="--tint:' + tint + ';"' + (b ? ' title="' + esc(who) + '"' : '') + '>' + esc(v[0]) + '</span>';
+    };
+    return '<div class="stat-card"><span class="stat-label">' + esc(label) + '</span><div class="stat-vals">' +
+      (x ? val(x, aWin, aTint, S.mgr.name(S.key)) : '<span class="stat-val muted">-</span>') +
+      (b ? (y ? val(y, bWin, bTint, S.mgr.name(S.cmpKey)) : '<span class="stat-val stat-val-cmp muted">-</span>') : '') +
+      '</div></div>';
+  }).join('');
+}
+
+/* the scouting report: league rank in each skill, career or the picked season (home.json) */
+var SCOUT = [
+  { id: 'scoring', label: 'Scoring', fmt: function (v) { return fixed(v, 1) + ' PF/G'; } },
+  { id: 'draft', label: 'Draft', fmt: function (v, career) { return signed1(v, career ? 2 : 1) + (career ? ' surplus per pick' : ' draft grade'); } },
+  { id: 'trades', label: 'Trades', fmt: function (v) { return signed1(v, 1) + ' trade value'; } },
+  { id: 'waivers', label: 'Waivers', fmt: function (v) { return signed1(v, 2) + ' per week vs avg'; } },
+  { id: 'missed_wins', label: 'Lineups', fmt: function (v) { return v + ' missed win' + (v === 1 ? '' : 's'); } },
+  { id: 'luck', label: 'Luck', fmt: function (v, career) { return signed1(v, 1) + (career ? ' wins a season' : ' wins from schedule'); } },
+];
+
+function drawScout() {
+  var box = document.getElementById('scout');
+  var rows = skillRows(S.season);
+  if (!rows.length) { box.hidden = true; return; }
+  var career = S.season === 'career';
+  var mine = skillOf(S.key, S.season), theirs = S.cmpKey ? skillOf(S.cmpKey, S.season) : null;
+  var aTint = S.mgr.color(S.key, 'light') || C_ACCENT, bTint = S.cmpKey ? S.mgr.color(S.cmpKey, 'light') || C_ACCENT : null;
+  var visible = SCOUT.filter(function (sk) { return rows.some(function (r) { return r[sk.id] != null; }); });
+  var n = rows.length;
+  document.getElementById('scout-note').textContent = (career ? 'League rank, career' : 'League rank in ' + S.season) + ' · 1 is best of ' + n;
+  var cell = function (r, sk, tint, cls) {
+    var rank = r && r.ranks ? r.ranks[sk.id] : null, of = rows.filter(function (x) { return x[sk.id] != null; }).length;
+    var w = rank ? Math.round((of + 1 - rank) / of * 100) : 0;
+    var tier = rank == null ? 'none' : rank <= 3 ? 'good' : rank > of - 3 ? 'bad' : 'mid';
+    return { bar: '<div class="scout-track"><div class="scout-bar ' + cls + '" style="width:' + w + '%;--tint:' + tint + ';"></div></div>',
+             rank: '<span class="scout-rank scout-' + tier + '">' + (rank ? '#' + rank : '-') + '</span>' };
+  };
+  document.getElementById('scout-grid').innerHTML = visible.map(function (sk) {
+    var a = cell(mine, sk, aTint, ''), b = S.cmp ? cell(theirs, sk, bTint, 'scout-bar-b') : null;
+    var detail = function (r) { return r && r[sk.id] != null ? sk.fmt(r[sk.id], career) : (sk.id === 'draft' ? 'not graded yet' : 'none'); };
+    var text = b ? S.mgr.short(S.key) + ' ' + detail(mine) + ' · ' + S.mgr.short(S.cmpKey) + ' ' + detail(theirs) : detail(mine);
+    return '<div class="scout-row"><span class="scout-label">' + esc(sk.label) + '</span><div class="scout-bars">' + a.bar + (b ? b.bar : '') +
+      '</div><div class="scout-ranks">' + a.rank + (b ? b.rank : '') + '</div><span class="scout-detail">' + esc(text) + '</span></div>';
+  }).join('');
+  box.hidden = false;
+}
+
+/* head-to-head: one tile per opponent (record over the picked season or career), and the picked
+   opponent's games with both scores and each game's MVP */
+function gamesOf(m, season) {
+  return (m.games || []).filter(function (g) { return season === 'career' || g.season === season; });
+}
+function recordVs(games, opp) {
+  var r = { w: 0, l: 0, t: 0, n: 0 };
+  games.forEach(function (g) { if (g.opponent_key !== opp) return; r.n++; if (g.result === 'W') r.w++; else if (g.result === 'L') r.l++; else r.t++; });
+  return r;
+}
+
+function drawOpps() {
+  var m = S.model, games = gamesOf(m, S.season), all = m.games || [];
+  var opps = S.mgr.visible.filter(function (o) { return o.key !== S.key && all.some(function (g) { return g.opponent_key === o.key; }); })
+    .sort(function (a, b) { return a.short.localeCompare(b.short); });
+  if (!S.opp || !opps.some(function (o) { return o.key === S.opp; })) {
+    S.opp = (m.rivals && m.rivals.best && m.rivals.best.opponent_key) || (opps[0] && opps[0].key) || null;
+  }
+  var grid = document.getElementById('opp-grid');
+  grid.innerHTML = opps.map(function (o) {
+    var r = recordVs(games, o.key), cls = !r.n ? 'none' : r.w > r.l ? 'good' : r.w < r.l ? 'bad' : 'even';
+    return '<button type="button" class="opp-tile' + (o.key === S.opp ? ' active' : '') + '" data-opp="' + esc(o.key) + '" style="--tint:' +
+      ((o.colors && o.colors.light) || C_ACCENT) + ';">' + (o.logo ? '<img src="' + esc(url(o.logo)) + '" alt="" onerror="this.remove()">' : '') +
+      '<span class="opp-text"><span class="opp-name">' + esc(o.name) + '</span><span class="opp-rec opp-' + cls + '">' +
+      (r.n ? record(r.w, r.l, r.t) : 'no game') + '</span></span></button>';
+  }).join('');
+  grid.querySelectorAll('[data-opp]').forEach(function (b) {
+    b.addEventListener('click', function () { S.opp = b.dataset.opp; drawOpps(); });
+  });
+  drawRival();
+}
+
+function drawRival() {
+  var panel = document.getElementById('rival-panel'), opp = S.opp;
+  if (!opp) { panel.innerHTML = ''; return; }
+  var all = (S.model.games || []).filter(function (g) { return g.opponent_key === opp; });
+  var shown = all.filter(function (g) { return S.season === 'career' || g.season === S.season; }).slice().reverse();
+  var car = recordVs(all, opp), now = recordVs(shown, opp);
+  var margin = all.length ? all.reduce(function (s, g) { return s + g.points - g.opponent_points; }, 0) / all.length : 0;
+  var summary = (S.season === 'career' ? '' : (now.n ? record(now.w, now.l, now.t) + ' in ' + S.season : 'No game in ' + S.season) + ' · ') +
+    record(car.w, car.l, car.t) + ' all-time' + (all.length ? ' · average margin ' + signed1(margin, 1) : '');
+  var logo = S.mgr.logo(opp);
+  panel.innerHTML = '<div class="rival-head">' + (logo ? '<img src="' + esc(logo) + '" alt="">' : '') +
+    '<div><div class="rival-name">vs ' + esc(S.mgr.name(opp)) + '</div><div class="rival-sum">' + esc(summary) + '</div></div></div>' +
+    (shown.length ? '<div class="table-wrap"><table class="season-table rival-table"><thead><tr><th>When</th><th>Result</th><th>Score</th><th>Game MVP</th></tr></thead><tbody>' +
+      shown.map(function (g) {
+        var res = g.result === 'W' ? 'W' : g.result === 'L' ? 'L' : 'T';
+        var mvp = g.mvp ? g.mvp.name + ' ' + fixed(g.mvp.points, 1) + (g.mvp.manager_key !== S.key ? ' (' + S.mgr.short(g.mvp.manager_key) + ')' : '') : '';
+        return '<tr><td>' + g.season + ' · ' + esc(g.label) + '</td><td><span class="res res-' + res.toLowerCase() + '">' + res + '</span></td>' +
+          '<td class="val-bold">' + fixed(g.points, 1) + ' - ' + fixed(g.opponent_points, 1) + '</td><td class="rival-mvp">' + esc(mvp) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '');
+}
+
 // ---------------------------------------------------------------- charts
+
+/* the every-season charts dim the seasons the switch did not pick */
+function dim(season) { return S.season !== 'career' && Number(season) !== S.season; }
 
 function renderPerfChart(m) {
   destroyChart('perf');
@@ -161,8 +364,8 @@ function renderPerfChart(m) {
       labels: labels,
       datasets: [
         { type: 'bar', label: 'PF/G', data: pfg, yAxisID: 'yRight', order: 2, borderWidth: 1.5,
-          backgroundColor: tiers.map(function (t) { return tierColor(t, 0.72); }),
-          borderColor: tiers.map(function (t) { return tierColor(t, 1.0); }) },
+          backgroundColor: tiers.map(function (t, i) { return tierColor(t, dim(labels[i]) ? 0.22 : 0.72); }),
+          borderColor: tiers.map(function (t, i) { return tierColor(t, dim(labels[i]) ? 0.35 : 1.0); }) },
         { type: 'line', label: 'Win %', data: winPcts, borderColor: C_ACCENT, backgroundColor: 'rgba(156,148,156,0.08)',
           borderWidth: 2.5, pointRadius: 5, pointBackgroundColor: C_ACCENT, pointBorderColor: '#fff',
           pointBorderWidth: 1.5, tension: 0.35, fill: false, yAxisID: 'yLeft', order: 1 },
@@ -202,8 +405,8 @@ function renderLuckChart(m) {
       labels: rows.map(function (r) { return r.season; }),
       datasets: [
         { label: 'Actual Wins', data: rows.map(function (r) { return r.actual_wins; }), borderWidth: 1.5, order: 1,
-          backgroundColor: luck.map(function (v) { return v >= 0 ? 'rgba(90,138,90,0.72)' : 'rgba(168,90,90,0.72)'; }),
-          borderColor: luck.map(function (v) { return v >= 0 ? 'rgba(90,138,90,1)' : 'rgba(168,90,90,1)'; }) },
+          backgroundColor: luck.map(function (v, i) { var a = dim(rows[i].season) ? 0.22 : 0.72; return v >= 0 ? 'rgba(90,138,90,' + a + ')' : 'rgba(168,90,90,' + a + ')'; }),
+          borderColor: luck.map(function (v, i) { var a = dim(rows[i].season) ? 0.35 : 1; return v >= 0 ? 'rgba(90,138,90,' + a + ')' : 'rgba(168,90,90,' + a + ')'; }) },
         { label: 'Expected Wins', data: rows.map(function (r) { return +r.expected_wins.toFixed(1); }), order: 2,
           backgroundColor: 'rgba(156,148,156,0.18)', borderColor: 'rgba(156,148,156,0.6)', borderWidth: 1.5 },
       ],
@@ -234,7 +437,11 @@ function h2hColor(p, alpha) {
 
 function renderH2HChart(m) {
   destroyChart('h2h');
-  var rows = (m.head_to_head || []).filter(function (r) {
+  var source = S.season === 'career' || !m.games ? (m.head_to_head || []) : S.mgr.visible.map(function (o) {
+    var r = recordVs(gamesOf(m, S.season), o.key);
+    return { opponent_key: o.key, wins: r.w, losses: r.l, ties: r.t };
+  });
+  var rows = source.filter(function (r) {
     var o = S.mgr.get(r.opponent_key);
     return !(o && o.hidden) && r.wins + r.losses + (r.ties || 0) > 0;
   }).map(function (r) { return Object.assign({ pct: pct(r.wins, r.losses, r.ties) }, r); });
@@ -273,7 +480,9 @@ function percentile(sorted, p) {
 
 function renderDistChart(m) {
   destroyChart('dist');
-  var scores = (m.weeks || []).filter(function (w) { return !w.excluded_from_ppg; }).map(function (w) { return w.points; });
+  var scores = (m.weeks || []).filter(function (w) {
+    return !w.excluded_from_ppg && (S.season === 'career' || w.season === S.season);
+  }).map(function (w) { return w.points; });
   var range = S.index.score_range || { min: 50, max: 250 };
   var gMin = Math.floor(range.min / 5) * 5, gMax = Math.ceil(range.max / 5) * 5;
   var sorted = scores.slice().sort(function (a, b) { return a - b; });
@@ -339,8 +548,9 @@ function renderDistChart(m) {
    the team average is this manager's mean score per week over the seasons it played that week. */
 function renderTrendsChart(m) {
   destroyChart('trends');
-  var weeks = (m.weeks || []).filter(function (w) { return w.points > 0; });
-  var playoffs = m.playoff_weeks || [];
+  var inSeason = function (w) { return S.season === 'career' || w.season === S.season; };
+  var weeks = (m.weeks || []).filter(function (w) { return w.points > 0 && inSeason(w); });
+  var playoffs = (m.playoff_weeks || []).filter(inSeason);
   var last = playoffs.length ? 'final_week' : 'regular_season_weeks';
   var maxWeek = Math.max.apply(null, (S.cfg.seasons || []).map(function (s) { return s[last] || s.regular_season_weeks || 0; }).concat([1]));
   var bySeason = {}, leagueByWeek = {};
@@ -381,7 +591,7 @@ function renderTrendsChart(m) {
     teamLine.push(vals.length ? +(vals.reduce(function (a, v) { return a + v; }, 0) / vals.length).toFixed(1) : null);
   }
   var teamColor = S.mgr.color(m.manager_key, 'dark') || C_TEXT_MID;
-  datasets.push({ label: 'Team Avg', data: teamLine, borderColor: rgba(teamColor, 0.85), borderWidth: 2.5,
+  if (S.season === 'career') datasets.push({ label: 'Team Avg', data: teamLine, borderColor: rgba(teamColor, 0.85), borderWidth: 2.5,
                   borderDash: [2, 3], backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0,
                   tension: 0.3, spanGaps: true, order: 98 });
   S.charts.trends = new Chart(document.getElementById('chart-trends').getContext('2d'), {
@@ -439,7 +649,8 @@ function renderRankChart(key, all) {
   destroyChart('rank');
   var bySeason = all[key];
   if (!bySeason || !Object.keys(bySeason).length) return;
-  var seasons = Object.keys(bySeason).map(Number).sort();
+  var seasons = Object.keys(bySeason).map(Number).sort().filter(function (yr) { return S.season === 'career' || yr === S.season; });
+  if (!seasons.length) return;
   var maxWeek = 0, maxRank = 1;
   seasons.forEach(function (yr) { Object.keys(bySeason[yr]).forEach(function (wk) {
     maxWeek = Math.max(maxWeek, Number(wk)); maxRank = Math.max(maxRank, bySeason[yr][wk]);
@@ -488,29 +699,21 @@ function drawFingerprintFilters(m) {
   var row = document.getElementById('fp-filter-row');
   var dp = m.draft_profile;
   var years = dp ? (dp.seasons || []).map(function (s) { return s.season; }) : [];
-  if (S.fp !== 'career' && years.indexOf(S.fp) === -1) S.fp = 'career';
+  S.fp = S.season !== 'career' && years.indexOf(S.season) !== -1 ? S.season : 'career';
   var link = pageHref('draft-fingerprints');
-  row.innerHTML = '<span class="fp-filter-label">Season:</span>' +
-    '<button class="fp-btn' + (S.fp === 'career' ? ' active' : '') + '" data-fp="career">Career</button>' +
-    years.map(function (y) {
-      return '<button class="fp-btn year-swatch-btn' + (S.fp === y ? ' active' : '') + '" data-fp="' + y +
-        '" style="--swatch-color:' + (seasonColor(S.cfg, y) || 'var(--muted)') + ';">' + esc(seasonLabel(S.cfg, y)) + '</button>';
-    }).join('') + (link ? '<a href="' + esc(link) + '" class="fp-link">Full Comparison &#8594;</a>' : '');
-  row.querySelectorAll('[data-fp]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      S.fp = b.dataset.fp === 'career' ? 'career' : Number(b.dataset.fp);
-      row.querySelectorAll('[data-fp]').forEach(function (x) { x.classList.toggle('active', x === b); });
-      renderFingerprintChart(S.model);
-    });
-  });
+  var note = S.fp === 'career' ? (S.season === 'career' ? 'Career' : 'Career (no ' + S.season + ' draft profile)') : S.fp + ' draft';
+  row.innerHTML = '<span class="fp-filter-label">' + esc(note) + '</span>' +
+    (link ? '<a href="' + esc(link) + '" class="fp-link">Full Comparison &#8594;</a>' : '');
 }
 
 function renderFingerprintChart(m) {
   destroyChart('fingerprint');
   var dp = m.draft_profile;
   if (!dp) return;
-  var period = S.fp === 'career' ? dp.career : (dp.seasons || []).find(function (s) { return s.season === S.fp; });
+  var pick = function (p) { return !p ? null : S.fp === 'career' ? p.career : (p.seasons || []).find(function (s) { return s.season === S.fp; }); };
+  var period = pick(dp);
   if (!period) return;
+  var other = S.cmp ? pick(S.cmp.draft_profile) : null;
   var dims = dp.dims || Object.keys(FP_META);
   var data = dims.map(function (d) { var v = (period.normalized || {})[d]; return v == null ? 50 : v; });
   var raw = dims.map(function (d) { var v = (period.raw || {})[d]; return v == null ? null : v; });
@@ -520,12 +723,22 @@ function renderFingerprintChart(m) {
     type: 'radar',
     data: { labels: labels, datasets: [{ label: S.mgr.name(m.manager_key), data: data,
       backgroundColor: rgba(color, 0.18), borderColor: rgba(color, 0.95), borderWidth: 2.5,
-      pointBackgroundColor: rgba(color, 0.95), pointBorderColor: '#fff', pointBorderWidth: 1.5, pointRadius: 5, pointHoverRadius: 7 }] },
+      pointBackgroundColor: rgba(color, 0.95), pointBorderColor: '#fff', pointBorderWidth: 1.5, pointRadius: 5, pointHoverRadius: 7 }]
+      .concat(other ? [(function () {
+        var c2 = S.mgr.color(S.cmpKey, 'light') || C_MUTED;
+        return { label: S.mgr.name(S.cmpKey), data: dims.map(function (d) { var v = (other.normalized || {})[d]; return v == null ? 50 : v; }),
+          _raw: dims.map(function (d) { var v = (other.raw || {})[d]; return v == null ? null : v; }),
+          backgroundColor: rgba(c2, 0.14), borderColor: rgba(c2, 0.95), borderWidth: 2, pointBackgroundColor: rgba(c2, 0.95),
+          pointBorderColor: '#fff', pointBorderWidth: 1.5, pointRadius: 4, pointHoverRadius: 6 };
+      })()] : []) },
     options: {
       responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: {
+      plugins: { legend: { display: !!other, position: 'top', labels: { boxWidth: 12, color: C_TEXT_MID } }, tooltip: { callbacks: {
         title: function (items) { return labels[items[0].dataIndex]; },
-        label: function (ctx) { return fpValue(dims[ctx.dataIndex], raw[ctx.dataIndex]); },
+        label: function (ctx) {
+          var r = ctx.dataset._raw || raw;
+          return (other ? ctx.dataset.label + ': ' : '') + fpValue(dims[ctx.dataIndex], r[ctx.dataIndex]);
+        },
       } } },
       scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, display: false },
         grid: { color: 'rgba(156,148,156,0.18)' }, angleLines: { color: 'rgba(156,148,156,0.18)' },
@@ -551,7 +764,20 @@ function renderHeatmap(m) {
   grid.innerHTML = '';
   var data = m.draft_board;
   if (!data || !data.board) return;
-  var board = data.board, keys = Object.keys(board);
+  var board = data.board;
+  document.getElementById('heatmap-scope').textContent = S.season === 'career' ? 'Each cell is one draft slot across all seasons.'
+    : 'Each cell is the pick made at that slot in the ' + S.season + ' draft.';
+  if (S.season !== 'career') {   // one season: each cell is that season's pick at the slot
+    var one = {};
+    Object.keys(board).forEach(function (k) {
+      var picks = board[k].picks.filter(function (p) { return p.season === S.season; });
+      if (!picks.length) return;
+      one[k] = Object.assign({}, board[k], { picks: picks, n_seasons: 1,
+        avg_surplus: picks.reduce(function (s, p) { return s + p.surplus; }, 0) / picks.length });
+    });
+    board = one;
+  }
+  var keys = Object.keys(board);
   var rounds = Math.max.apply(null, keys.map(function (k) { return Number(k.split('_')[0]); }).concat([1]));
   var slots = Math.max.apply(null, (S.cfg.seasons || []).map(function (s) { return s.team_count || 0; })
     .concat(keys.map(function (k) { return Number(k.split('_')[1]); })));
@@ -567,8 +793,10 @@ function renderHeatmap(m) {
       var counts = {};
       c.picks.forEach(function (p) { counts[p.pos] = (counts[p.pos] || 0) + 1; });
       var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
-      html += '<div class="hm-cell" data-cell="' + rd + '_' + sl + '" style="background:' + surplusToColor(c.avg_surplus, maxAbs) +
-        ';border-bottom:2px solid ' + (HM_POS_COLORS[top] || 'transparent') + ';">' + (c.n_seasons > 1 ? c.n_seasons : '') + '</div>';
+      // the slot's most-drafted position as a small dot in the corner (no colored edge strips)
+      html += '<div class="hm-cell" data-cell="' + rd + '_' + sl + '" style="background:' + surplusToColor(c.avg_surplus, maxAbs) + ';">' +
+        (HM_POS_COLORS[top] ? '<span class="hm-pos-dot" style="background:' + HM_POS_COLORS[top] + '"></span>' : '') +
+        (c.n_seasons > 1 ? c.n_seasons : '') + '</div>';
     }
   }
   grid.innerHTML = html;
@@ -624,6 +852,9 @@ function drawFilterRows(selector, cls, state, positions, onChange) {
     });
   });
 }
+
+/* the player sections follow the season switch */
+function syncPlayerSeasons() { S.bsw.year = S.season; S.fl.year = S.season; }
 
 function renderBswTable() {
   var podium = document.getElementById('bsw-podium'), tbody = document.querySelector('#bsw-table tbody');
@@ -834,8 +1065,17 @@ function renderTimeline(items) {
 
 // ---------------------------------------------------------------- selection
 
-function renderAll(m) {
-  drawHeader(m);
+/* everything the season switch (and compare mode) drives */
+function renderSeasonParts() {
+  var m = S.model;
+  if (!m) return;
+  var note = document.getElementById('season-note');
+  note.textContent = S.season === 'career' ? 'All ' + count(m.seasons.length, 'season') :
+    (seasonInfo(S.cfg, S.season) || {}).live ? S.season + ' season, through week ' + ((seasonInfo(S.cfg, S.season) || {}).last_completed_week || 0) : S.season + ' season';
+  drawCards();
+  drawScout();
+  drawOpps();
+  drawSeasonTable(m);
   renderPerfChart(m);
   renderLuckChart(m);
   renderH2HChart(m);
@@ -846,20 +1086,35 @@ function renderAll(m) {
   drawFingerprintFilters(m);
   renderFingerprintChart(m);
   renderHeatmap(m);
+  syncPlayerSeasons();
+  renderBswTable();
+  S.fl.page = 1;
+  renderFranchise();
+}
+
+function renderAll(m) {
+  drawHeader(m);
+  drawCompareSelect();
+  drawSeasonBar(m);
   var positions = orderPositions((m.franchise_leaders || []).map(function (r) { return r.position; })
     .concat((m.best_weeks || []).map(function (r) { return r.position; })));
   if (S.bsw.pos !== 'ALL' && positions.indexOf(S.bsw.pos) === -1) S.bsw.pos = 'ALL';
   if (S.fl.pos !== 'ALL' && positions.indexOf(S.fl.pos) === -1) S.fl.pos = 'ALL';
   drawFilterRows('.bsw-filter-row', 'bsw', S.bsw, positions, renderBswTable);
   drawFilterRows('.fl-filter-row', 'fl', S.fl, positions, function () { S.fl.page = 1; renderFranchise(); });
-  renderBswTable();
-  S.fl.page = 1;
-  renderFranchise();
+  renderSeasonParts();
+  if (S.cmpKey && (!S.cmp || S.cmp.manager_key !== S.cmpKey)) setCompare(S.cmpKey);   // ?compare= on load
 }
 
 function select(key, scroll) {
   S.key = key;
-  document.querySelectorAll('.mgr-pill').forEach(function (p) { p.classList.toggle('active', p.dataset.key === key); });
+  document.querySelectorAll('.mgr-pill').forEach(function (p) {
+    p.classList.toggle('active', p.dataset.key === key);
+    if (p.dataset.key === key) {   // bring the picked tile into the row's view, without moving the page
+      var row = p.parentElement;
+      row.scrollLeft = Math.max(0, p.offsetLeft - row.offsetLeft - (row.clientWidth - p.offsetWidth) / 2);
+    }
+  });
   document.getElementById('select-prompt').style.display = 'none';
   var profile = document.getElementById('manager-profile');
   profile.classList.add('visible');
@@ -868,6 +1123,8 @@ function select(key, scroll) {
   profile.style.setProperty('--mgr-accent', accent);
   profile.style.setProperty('--mgr-accent-rgb', rgb(accent));
   profile.style.setProperty('--mgr-accent-text', (m.colors && m.colors.dark) || accent);
+  if (S.cmpKey === key) { S.cmpKey = null; S.cmp = null; document.querySelector('.profile-header').classList.remove('comparing'); }
+  S.opp = S.cmpKey || null;
   if (scroll) profile.scrollIntoView({ behavior: 'smooth', block: 'start' });
   var model = S.models[key] || (S.models[key] = load('data/v1/managers/' + key + '.json'));
   model.then(function (data) {
@@ -882,6 +1139,7 @@ function select(key, scroll) {
 }
 
 function wire() {
+  document.getElementById('compare-select').addEventListener('change', function (e) { setCompare(e.target.value); });
   document.getElementById('fl-prev-btn').addEventListener('click', function () { S.fl.page--; renderFranchise(); });
   document.getElementById('fl-next-btn').addEventListener('click', function () { S.fl.page++; renderFranchise(); });
   document.querySelectorAll('.fl-sortable').forEach(function (th) {
@@ -911,13 +1169,20 @@ config().then(function (cfg) {
       if (S.model) { renderBswTable(); renderFranchise(); }
     }).catch(function () { S.headshots = {}; });
   }
-  return load('data/v1/index.json').then(function (index) {
+  var home = load('data/v1/home.json').catch(function () { return null; });   // optional: the scouting report
+  return Promise.all([load('data/v1/index.json'), home]).then(function (res) {
+    var index = res[0];
+    S.home = res[1];
     S.index = index;
     (index.leaderboard || []).forEach(function (r) { S.board[r.manager_key] = r; });
     drawPills();
     var wanted = params().manager;
     var m = wanted && S.mgr.find(wanted);
-    if (m && !m.hidden) select(m.key, true);
+    var vs = params().compare && S.mgr.find(params().compare);
+    if (m && !m.hidden) {
+      if (vs && !vs.hidden && vs.key !== m.key) { S.cmpKey = vs.key; document.querySelector('.profile-header').classList.add('comparing'); }
+      select(m.key, true);
+    }
   });
 }).catch(function (err) {
   console.error(err);

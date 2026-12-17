@@ -3,7 +3,7 @@
   "$id": "home",
   "title": "data/v1/home.json: the home page's summary of the other pages (index.html): skills, champions, this week",
   "type": "object",
-  "required": ["meta", "skills", "champions", "now"],
+  "required": ["meta", "skills", "season_skills", "champions", "now"],
   "additionalProperties": false,
   "$defs": {
     "key": {"type": "string", "pattern": "^m_[0-9a-f]{12}$"},
@@ -14,6 +14,7 @@
       "additionalProperties": false,
       "properties": {
         "manager_key": {"$ref": "#/$defs/key"},
+        "scoring": {"type": "number"},
         "draft": {"type": "number"},
         "trades": {"type": "number"},
         "waivers": {"type": "number"},
@@ -60,6 +61,7 @@
     "meta": {"type": "object", "required": ["schema", "schema_version"],
              "properties": {"schema": {"const": "home"}, "schema_version": {"const": 1}}},
     "skills": {"type": "array", "items": {"$ref": "#/$defs/skill"}},
+    "season_skills": {"type": "object", "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/skill"}}},
     "champions": {"oneOf": [{"type": "null"}, {"type": "array", "items": {"$ref": "#/$defs/champion"}}]},
     "now": {"oneOf": [{"type": "null"}, {
       "type": "object",

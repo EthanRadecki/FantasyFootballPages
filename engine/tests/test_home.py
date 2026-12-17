@@ -62,6 +62,26 @@ def test_skills_come_from_the_other_models():
     jsonschema.validate({"meta": {"schema": "home", "schema_version": 1}} | m, SCHEMA)
 
 
+def test_season_skills_rank_within_each_season():
+    pub, cfg = _published()
+    pub["data/v1/managers/" + A + ".json"] = {"seasons": [{"season": 2024, "pf_per_game": 110.0}]}
+    pub["data/v1/managers/" + B + ".json"] = {"seasons": [{"season": 2024, "pf_per_game": 120.0}]}
+    pub["data/v1/surplus-value.json"]["season_grades"] = [{"season": 2024, "manager_key": A, "grade": 3.0}]
+    pub["data/v1/trade-value.json"]["totals"]["2025"] = {A: 1.0, C: 2.0}
+    pub["data/v1/waiver-value.json"]["leaderboard"]["2025"] = {"ALL": [{"manager_key": A, "z_per_week": -0.1},
+                                                                       {"manager_key": B, "z_per_week": -0.3}]}
+    pub["data/v1/lineup-efficiency.json"]["missed_wins"]["2025"] = [{"manager": A, "n": 2}, {"manager": B, "n": 1}]
+    ss = home_model(pub, cfg, set())["season_skills"]
+    assert list(ss) == ["2024", "2025"]
+    y24 = {r["manager_key"]: r for r in ss["2024"]}
+    assert y24[B]["ranks"]["scoring"] == 1 and y24[A]["ranks"]["scoring"] == 2 and y24[A]["draft"] == 3.0
+    assert y24[A]["luck"] == 2.0 and y24[B]["luck"] == -1.0 and y24[A]["ranks"]["luck"] == 1
+    y25 = {r["manager_key"]: r for r in ss["2025"]}
+    assert y25[C]["ranks"]["trades"] == 1 and abs(y25[A]["waivers"] - 0.1) < 1e-9 and y25[B]["ranks"]["missed_wins"] == 1
+    m = home_model(pub, cfg, set())
+    jsonschema.validate({"meta": {"schema": "home", "schema_version": 1}} | m, SCHEMA)
+
+
 def test_champions_newest_first_without_starters():
     pub, cfg = _published()
     ch = home_model(pub, cfg, set())["champions"]
@@ -98,4 +118,4 @@ def test_now_in_the_regular_season_and_after_it():
 def test_nothing_without_the_leaderboard_and_partial_sources():
     assert home_model({}, {}, set()) is None
     m = home_model({"data/v1/index.json": {"leaderboard": [{"manager_key": A}]}}, {}, set())
-    assert m == {"skills": [{"manager_key": A, "ranks": {}}], "champions": None, "now": None}
+    assert m == {"skills": [{"manager_key": A, "ranks": {}}], "season_skills": {}, "champions": None, "now": None}

@@ -1,106 +1,113 @@
-/* Managers page (web/pages/managers.html). Ported unchanged from the Stage A page. */
-/* ── MANAGER SELECTOR GRID ── */
+/* Managers page (web/pages/managers.html). Team colors arrive as --tint (a manager's light color)
+   and show only as light fills, never as edge strips. */
+.visually-hidden { position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap; }
+
+/* ── MANAGER PICKER: one row of tiles that scrolls sideways ── */
 .mgr-grid {
-  display:grid;grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));
-  gap:0.6rem;margin-bottom:2rem;
+  display:flex;gap:0.5rem;overflow-x:auto;padding:0.1rem 0.1rem 0.5rem;margin-bottom:1.25rem;
+  scrollbar-width:thin;
 }
 .mgr-pill {
-  padding:0.9rem 0.75rem;text-align:center;cursor:pointer;
-  transition:all 0.2s;border-left:3px solid rgba(var(--mgr-accent-rgb,156,148,156),0.45);
-  text-decoration:none;color:var(--text-mid);
+  flex:0 0 auto;min-width:118px;min-height:44px;padding:0.7rem 0.6rem;border:none;border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;gap:0.25rem;cursor:pointer;font-family:inherit;
+  background:rgba(255,252,248,0.55);color:var(--text-mid);transition:transform 0.15s,background 0.15s;
 }
-.mgr-pill:hover {
-  transform:translateY(-2px);border-left-color:var(--mgr-accent,var(--accent));
-}
-.mgr-pill.active {
-  border-left-color:var(--mgr-accent,var(--accent));
-  background:rgba(var(--mgr-accent-rgb,var(--accent-rgb)),0.1) !important;
-}
-.mgr-pill .mgr-logo {
-  width:40px;height:40px;border-radius:0;object-fit:contain;
-  margin:0 auto 0.4rem;display:block;
-}
-.mgr-pill .mgr-name {
-  font-family:var(--font-display);font-size:0.85rem;font-weight:800;
-  color:var(--palm);line-height:1.2;margin-bottom:0.2rem;
-}
-.mgr-pill .mgr-quick {
-  font-size:0.68rem;color:var(--muted);
-}
-.mgr-pill.active .mgr-name { color:var(--mgr-accent-text,var(--accent)); }
+.mgr-pill:hover { transform:translateY(-1px);background:color-mix(in srgb, var(--tint) 14%, #fbf8f4); }
+.mgr-pill.active { background:color-mix(in srgb, var(--tint) 30%, #fbf8f4);box-shadow:0 0 0 2px color-mix(in srgb, var(--tint) 70%, #fbf8f4); }
+.mgr-pill .mgr-logo { width:34px;height:34px;border-radius:9px;object-fit:cover; }
+.mgr-pill .mgr-name { font-size:0.78rem;font-weight:700;color:var(--palm);white-space:nowrap; }
+.mgr-pill .mgr-quick { font-size:0.7rem;color:#6d6660; }
 
-/* ── PROFILE SECTION ── */
+/* ── PROFILE ── */
 #manager-profile { display:none; }
 #manager-profile.visible { display:block; }
 
 .profile-header {
-  display:flex;align-items:center;gap:1.5rem;
-  padding:2rem;margin-bottom:1.5rem;
-  border-left:3px solid var(--mgr-accent,var(--accent));
+  display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.4rem;padding:1.4rem 1.5rem;margin-bottom:1.25rem;
+  border-radius:20px;background:color-mix(in srgb, var(--tint, #c8c0b8) 22%, #fbf8f4);
 }
-.profile-logo {
-  width:80px;height:80px;border-radius:0;object-fit:contain;
-  flex-shrink:0;
-}
-.profile-name-wrap { flex:1; }
+.profile-logo { width:84px;height:84px;border-radius:20px;object-fit:cover;flex-shrink:0; }
+.profile-name-wrap { flex:1 1 220px;min-width:0; }
 .profile-name {
-  font-family:var(--font-display);font-size:1.8rem;font-weight:900;
-  color:var(--palm);letter-spacing:-0.02em;margin-bottom:0.15rem;
+  font-family:var(--font-display);font-size:2rem;font-weight:900;color:var(--palm);letter-spacing:-0.02em;line-height:1.1;
 }
-.profile-subtitle {
-  font-size:0.82rem;color:var(--muted);
-}
-.profile-champ-badges {
-  display:flex;gap:0.4rem;margin-top:0.4rem;
-}
-
-/* ── CAREER STATS GRID ── */
-.career-grid {
-  display:grid;grid-template-columns:repeat(6,1fr);gap:0.6rem;
-  margin-bottom:1.5rem;
-}
-.career-stat {
-  padding:1.1rem 0.75rem;text-align:center;
-  position:relative;
-}
-.career-stat .stat-value {
-  font-family:var(--font-display);font-size:1.6rem;font-weight:900;
-  color:var(--palm);line-height:1;margin-bottom:0.25rem;
-}
-.career-stat .stat-label {
-  font-size:0.62rem;text-transform:uppercase;letter-spacing:0.1em;
-  color:var(--muted);font-weight:600;
-}
-.career-stat .stat-rank {
-  font-size:0.6rem;font-weight:700;
-  padding:0.15rem 0.4rem;border-radius:4px;
-  display:inline-block;margin-top:0.3rem;
+.profile-subtitle { font-size:0.86rem;color:#5f5852;margin-top:0.2rem; }
+.compare-pick { display:flex;flex-direction:column;gap:0.3rem; }
+.compare-label { font-size:0.65rem;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#6d6660; }
+.compare-pick select {
+  min-height:44px;padding:0 2.2rem 0 1rem;border:none;border-radius:99px;font-family:inherit;font-size:0.88rem;font-weight:700;
+  color:var(--palm);background:rgba(255,252,248,0.85);cursor:pointer;
 }
 
-/* ── RIVALRY CARDS ── */
-.rivalry-row {
-  display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;
-  margin-bottom:1.5rem;
+/* ── SEASON SWITCH ── */
+.season-switch { margin-bottom:1rem; }
+.season-switch-head { display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem; }
+.season-switch-label { font-size:0.65rem;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#6d6660; }
+.season-switch-note { font-size:0.78rem;color:#6d6660; }
+.season-bar { display:flex;gap:0.25rem;padding:0.25rem;border-radius:99px;background:rgba(255,252,248,0.55);overflow-x:auto;scrollbar-width:thin; }
+.season-btn {
+  flex:0 0 auto;min-height:40px;padding:0 1rem;border:none;border-radius:99px;background:transparent;
+  font-family:inherit;font-size:0.85rem;font-weight:700;color:#4a4541;cursor:pointer;
 }
-.rivalry-card {
-  padding:1.25rem;display:flex;align-items:center;gap:1rem;
+.season-btn:hover { background:rgba(255,252,248,0.8); }
+.season-btn.active { background:var(--palm);color:#fbf8f4; }
+
+/* ── STAT CARDS ── */
+.stat-cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.6rem;margin-bottom:1.25rem; }
+.stat-card { background:rgba(255,252,248,0.65);border-radius:14px;padding:0.85rem 1rem;display:flex;flex-direction:column;gap:0.35rem; }
+.stat-label { font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#6d6660; }
+.stat-vals { display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap; }
+.stat-val {
+  font-family:var(--font-display);font-weight:900;font-size:1.6rem;letter-spacing:-0.01em;color:var(--palm);
+  font-variant-numeric:tabular-nums;line-height:1.15;
 }
-.rivalry-icon { font-size:1.4rem; }
-.rivalry-logo {
-  width:42px;height:42px;border-radius:0;object-fit:contain;
-  flex-shrink:0;
+.stat-val-long { font-size:1.05rem;line-height:1.25; }
+/* compare mode: a team-color dot names whose value it is; the better one is green */
+.stat-val-cmp { display:inline-flex;align-items:center;gap:0.35rem;font-size:1.3rem;padding:0.05rem 0.5rem;border-radius:8px;background:rgba(60,50,40,0.06); }
+.stat-val-cmp::before { content:'';width:9px;height:9px;border-radius:50%;background:var(--tint);flex-shrink:0; }
+.stat-val-cmp.stat-val-long { font-size:0.95rem; }
+.stat-val-cmp.better { background:#dfeadb;color:#2f6a2f; }
+.stat-val.muted { color:var(--muted); }
+
+/* ── SCOUTING REPORT ── */
+.scout { padding:1.1rem 1.25rem;margin-bottom:1.5rem; }
+.scout-head { display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.8rem; }
+.scout-head h3 { font-family:var(--font-display);font-weight:800;font-size:1.3rem;color:var(--palm); }
+.scout-head span { font-size:0.76rem;color:#6d6660; }
+.scout-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0.7rem 1.75rem; }
+.scout-row { display:grid;grid-template-columns:72px minmax(0,1fr) 42px;align-items:center;gap:0.3rem 0.6rem; }
+.scout-label { font-size:0.8rem;font-weight:700;color:var(--palm); }
+.scout-bars { display:flex;flex-direction:column;gap:4px; }
+.scout-track { height:10px;border-radius:99px;background:rgba(60,50,40,0.08);overflow:hidden; }
+.scout-bar { height:100%;border-radius:99px;background:color-mix(in srgb, var(--tint) 80%, #fbf8f4); }
+.scout-ranks { display:flex;flex-direction:column;gap:2px;text-align:right;font-size:0.82rem;font-weight:800;font-variant-numeric:tabular-nums; }
+.scout-good { color:#2f6a2f; } .scout-mid { color:#4a4541; } .scout-bad { color:#8a3b34; } .scout-none { color:var(--muted); }
+.scout-detail { grid-column:2 / 4;font-size:0.72rem;color:#6d6660; }
+
+/* ── HEAD-TO-HEAD TILES AND GAMES ── */
+.h2h-head { display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;flex-wrap:wrap; }
+.h2h-head span { font-size:0.76rem;color:#6d6660;margin-bottom:0.75rem; }
+.opp-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0.5rem;margin-bottom:0.75rem; }
+.opp-tile {
+  display:flex;align-items:center;gap:0.5rem;min-height:48px;padding:0.45rem 0.6rem;border:none;border-radius:12px;
+  background:rgba(255,252,248,0.6);text-align:left;cursor:pointer;font-family:inherit;transition:background 0.15s;
 }
-.rivalry-info { flex:1; }
-.rivalry-label {
-  font-size:0.62rem;text-transform:uppercase;letter-spacing:0.1em;
-  font-weight:700;margin-bottom:0.15rem;
-}
-.rivalry-label.best { color:var(--green); }
-.rivalry-label.worst { color:var(--red); }
-.rivalry-name {
-  font-family:var(--font-display);font-size:0.95rem;font-weight:800;color:var(--palm);
-}
-.rivalry-record { font-size:0.8rem;color:var(--muted); }
+.opp-tile:hover { background:color-mix(in srgb, var(--tint) 14%, #fbf8f4); }
+.opp-tile.active { background:color-mix(in srgb, var(--tint) 34%, #fbf8f4);box-shadow:0 0 0 2px color-mix(in srgb, var(--tint) 75%, #fbf8f4); }
+.opp-tile img { width:28px;height:28px;border-radius:8px;object-fit:cover;flex-shrink:0; }
+.opp-text { display:flex;flex-direction:column;min-width:0; }
+.opp-name { font-size:0.78rem;font-weight:700;color:var(--palm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.opp-rec { font-size:0.75rem;font-weight:800;font-variant-numeric:tabular-nums; }
+.opp-good { color:#2f6a2f; } .opp-bad { color:#8a3b34; } .opp-even { color:#4a4541; } .opp-none { color:var(--muted);font-weight:600; }
+.rival-panel { background:rgba(255,252,248,0.75);border-radius:16px;overflow:hidden; }
+.rival-head { display:flex;align-items:center;gap:0.75rem;padding:0.9rem 1rem; }
+.rival-head img { width:40px;height:40px;border-radius:10px;object-fit:cover; }
+.rival-name { font-family:var(--font-display);font-weight:800;font-size:1.1rem;color:var(--palm); }
+.rival-sum { font-size:0.8rem;color:#5f5852; }
+.rival-panel .table-wrap { padding:0 0.5rem 0.4rem;margin-bottom:0;background:none;border:none;box-shadow:none; }
+.rival-table td.rival-mvp { white-space:normal;min-width:140px;color:#5f5852; }
+.res { display:inline-block;min-width:24px;text-align:center;padding:2px 6px;border-radius:6px;font-weight:800; }
+.res-w { background:#dfeadb;color:#2f6a2f; } .res-l { background:#f1dcd8;color:#8a3b34; } .res-t { background:rgba(60,50,40,0.08);color:#4a4541; }
 
 /* ── SEASON TABLE ── */
 .season-table {
@@ -120,6 +127,8 @@
 .season-table tbody td {
   padding:0.55rem 0.7rem;color:var(--text-mid);white-space:nowrap;
 }
+.season-table tbody tr.row-picked { background:color-mix(in srgb, var(--mgr-accent, #c8c0b8) 22%, transparent); }
+.season-table tbody tr.row-picked td { color:var(--palm);font-weight:600; }
 .season-table .playoff-yes {
   color:var(--green);font-weight:700;
 }
@@ -162,18 +171,12 @@
 
 /* ── RESPONSIVE ── */
 @media(max-width:900px) {
-  .career-grid { grid-template-columns:repeat(3,1fr); }
   .chart-row { grid-template-columns:1fr; }
 }
 @media(max-width:768px) {
-  .mgr-grid { grid-template-columns:repeat(3,1fr); }
-  .profile-header { flex-direction:column;text-align:center;gap:0.75rem; }
-  .career-grid { grid-template-columns:repeat(2,1fr); }
-  .rivalry-row { grid-template-columns:1fr; }
-  .profile-name { font-size:1.5rem; }
-}
-@media(max-width:480px) {
-  .mgr-grid { grid-template-columns:repeat(2,1fr); }
+  .profile-logo { width:64px;height:64px;border-radius:16px; }
+  .profile-name { font-size:1.55rem; }
+  .stat-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 /* ── DRAFT FINGERPRINT RADAR ── */
@@ -417,3 +420,6 @@
 .hm-dot {
   width:8px;height:8px;border-radius:50%;border:1px solid rgba(255,255,255,0.3);
 }
+
+/* the slot's most-drafted position: a small dot in the cell's corner */
+.hm-pos-dot { position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%; }

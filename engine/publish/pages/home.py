@@ -9,6 +9,7 @@ it links to. The publisher runs after them (last in PUBLISHERS); a section whose
 source page was not built is left out, and the page hides it.
 
     skills     one row per visible manager (index.json's leaderboard):
+                 scoring     career points per game (index.json avg_pf_per_game)
                  draft       career surplus per pick (surplus-value.json career_grades.avg_surplus)
                  trades      career trade value (trade-value.json totals.career)
                  waivers     career pickup value per week, minus the visible managers' mean, so 0 is
@@ -19,6 +20,12 @@ source page was not built is left out, and the page hides it.
                              against the average of everyone else's schedules: minus schedule swap
                              wins_gained (extra-analytics.json schedule_swap), so positive = lucky
                with ranks (1 = best; luck 1 = luckiest) among the managers that have the value.
+    season_skills  the same per season ({season: rows}), for the managers page's season switch:
+                 scoring = that season's points per game (managers/<key>.json), draft = that season's
+                 draft grade (surplus-value.json season_grades), trades = totals[season], waivers =
+                 leaderboard[season].ALL z_per_week minus that season's mean, missed_wins =
+                 missed_wins[season] n, luck = minus that season's wins_gained; ranks among the
+                 managers with a value that season (a season's draft is graded once it is finished).
     champions  every finished season's champion, newest first (champions.json): record, team,
                and each playoff round with the opponent and both scores.
     now        the live season's current week, when the season is still being played:
@@ -33,7 +40,7 @@ from engine.config import excluded_manager_keys
 from engine.publish.build import Output
 
 SCHEMA, VERSION = "home", 1
-SKILLS = (("draft", True), ("trades", True), ("waivers", True), ("missed_wins", False), ("luck", True))
+SKILLS = (("scoring", True), ("draft", True), ("trades", True), ("waivers", True), ("missed_wins", False), ("luck", True))
 
 
 def _ranks(rows: list[dict], col: str, high_good: bool) -> dict[str, int]:
@@ -45,8 +52,57 @@ def _ranks(rows: list[dict], col: str, high_good: bool) -> dict[str, int]:
     return out
 
 
+def _rank_rows(rows: dict) -> list[dict]:
+    out = list(rows.values())
+    ranks = {col: _ranks(out, col, hi) for col, hi in SKILLS}
+    for r in out:
+        r["ranks"] = {col: ranks[col][r["manager_key"]] for col, _ in SKILLS if r["manager_key"] in ranks[col]}
+    return out
+
+
+def season_skills(pub: dict, keys: list[str]) -> dict[str, list[dict]]:
+    seasons: dict[str, dict] = {}
+    row = lambda s, k: seasons.setdefault(str(s), {}).setdefault(k, {"manager_key": k})
+    for k in keys:
+        for s in (pub.get(f"data/v1/managers/{k}.json") or {}).get("seasons") or []:
+            if s.get("pf_per_game") is not None:
+                row(s["season"], k)["scoring"] = float(s["pf_per_game"])
+    for r in (pub.get("data/v1/surplus-value.json") or {}).get("season_grades") or []:
+        if r["manager_key"] in keys and r.get("grade") is not None:
+            row(r["season"], r["manager_key"])["draft"] = float(r["grade"])
+    for s, d in ((pub.get("data/v1/trade-value.json") or {}).get("totals") or {}).items():
+        if str(s) == "career":
+            continue
+        for k, v in d.items():
+            if k in keys and v is not None:
+                row(s, k)["trades"] = float(v)
+    for s, d in ((pub.get("data/v1/waiver-value.json") or {}).get("leaderboard") or {}).items():
+        if str(s) == "career":
+            continue
+        z = {r["manager_key"]: r["z_per_week"] for r in (d or {}).get("ALL") or []
+             if r["manager_key"] in keys and r.get("z_per_week") is not None}
+        if z:
+            mean = sum(z.values()) / len(z)
+            for k, v in z.items():
+                row(s, k)["waivers"] = float(v) - mean
+    for s, d in ((pub.get("data/v1/lineup-efficiency.json") or {}).get("missed_wins") or {}).items():
+        if str(s) == "career":
+            continue
+        for r in d or []:
+            if r.get("manager") in keys:
+                row(s, r["manager"])["missed_wins"] = int(r["n"])
+    for s, d in ((pub.get("data/v1/extra-analytics.json") or {}).get("schedule_swap") or {}).items():
+        for k, v in d.items():
+            if k in keys and v.get("wins_gained") is not None:
+                row(s, k)["luck"] = -float(v["wins_gained"])
+    return {s: _rank_rows(rows) for s, rows in sorted(seasons.items())}
+
+
 def skills(pub: dict, keys: list[str]) -> list[dict]:
     rows = {k: {"manager_key": k} for k in keys}
+    for r in (pub.get("data/v1/index.json") or {}).get("leaderboard") or []:
+        if r["manager_key"] in rows and r.get("avg_pf_per_game") is not None:
+            rows[r["manager_key"]]["scoring"] = float(r["avg_pf_per_game"])
     sv = pub.get("data/v1/surplus-value.json")
     if sv:
         for r in sv.get("career_grades") or []:
@@ -80,11 +136,7 @@ def skills(pub: dict, keys: list[str]) -> list[dict]:
         for k, g in gained.items():
             rows[k]["luck"] = -sum(g) / len(g)
             rows[k]["luck_seasons"] = len(g)
-    out = list(rows.values())
-    ranks = {col: _ranks(out, col, hi) for col, hi in SKILLS}
-    for r in out:
-        r["ranks"] = {col: ranks[col][r["manager_key"]] for col, _ in SKILLS if r["manager_key"] in ranks[col]}
-    return out
+    return _rank_rows(rows)
 
 
 def champions(pub: dict) -> list[dict] | None:
@@ -175,7 +227,8 @@ def home_model(pub: dict, cfg_json: dict, hidden: set[str]) -> dict | None:
     if not index:
         return None
     keys = [r["manager_key"] for r in index.get("leaderboard") or []]
-    return {"skills": skills(pub, keys), "champions": champions(pub), "now": now(pub, cfg_json, hidden)}
+    return {"skills": skills(pub, keys), "season_skills": season_skills(pub, keys), "champions": champions(pub),
+            "now": now(pub, cfg_json, hidden)}
 
 
 class HomePublisher:

@@ -177,6 +177,37 @@ def playoff_weeks(ctx, games: pd.DataFrame) -> pd.DataFrame:
     return sides.sort_values(["season", "week"])
 
 
+def all_games(ctx, games: pd.DataFrame, box: pd.DataFrame | None) -> pd.DataFrame:
+    """Every counted game from each team's side (regular season and winners bracket; the games table
+    holds no consolation games), with both scores, the week's label (\"Week N\" or the playoff round's
+    name) and the game's MVP: the winner's highest-scoring starter (in a tie, the higher of the two)."""
+    reg = {s["season"]: s["regular_season_weeks"] for s in ctx.config["seasons"]}
+    names = {(s["season"], int(w)): n for s in ctx.config["seasons"] for w, n in (s.get("rounds") or {}).items()}
+    sides = pd.concat([
+        pd.DataFrame({"season": games["season"], "week": games["week"], "manager_key": games[f"team_{s}_key"],
+                      "opponent_key": games[f"team_{o}_key"], "points": games[f"team_{s}_points"],
+                      "opponent_points": games[f"team_{o}_points"], "result": games[f"team_{s}_result"]})
+        for s, o in (("a", "b"), ("b", "a"))], ignore_index=True)
+    sides["label"] = [f"Week {int(w)}" if int(w) <= reg.get(int(s), 0) else names.get((int(s), int(w)), "Playoffs")
+                      for s, w in zip(sides["season"], sides["week"])]
+    best = {}
+    if box is not None and len(box):
+        st = box[box["role"] == "starter"].sort_values("order")
+        top = st.sort_values("points", ascending=False, kind="stable").groupby(["season", "week", "manager_key"]).head(1)
+        best = {(int(r.season), int(r.week), r.manager_key): r for r in top.itertuples()}
+    mvp = []
+    for r in sides.itertuples():
+        mine, theirs = best.get((int(r.season), int(r.week), r.manager_key)), best.get((int(r.season), int(r.week), r.opponent_key))
+        if r.points != r.opponent_points:
+            p = mine if r.points > r.opponent_points else theirs
+        else:
+            p = mine if (theirs is None or (mine is not None and mine.points >= theirs.points)) else theirs
+        mvp.append(None if p is None else {"name": p.player_name, "position": p.position,
+                                           "points": round(float(p.points), 2), "manager_key": p.manager_key})
+    sides["mvp"] = mvp
+    return sides.sort_values(["season", "week"], kind="stable").reset_index(drop=True)
+
+
 def manager_models(ctx, a: dict, hidden: set[str]) -> dict[str, dict]:
     ms = a["manager_seasons"]
     board = career(ms, hidden).set_index("manager_key")
@@ -190,6 +221,7 @@ def manager_models(ctx, a: dict, hidden: set[str]) -> dict[str, dict]:
     fl, rs, bw = a["franchise_leaders"], a["roster_stints"], a["best_weeks"]
     boards = draft_boards(ctx, a, hidden, lambda k: k)
     profiles = draft_profiles(a)
+    every = all_games(ctx, a["games"], a.get("box_scores"))
     out = {}
     for key in board.index:
         mine = lambda df: df[df["manager_key"] == key]
@@ -208,6 +240,9 @@ def manager_models(ctx, a: dict, hidden: set[str]) -> dict[str, dict]:
                        "points": float(r.points), "result": r.result, "excluded_from_ppg": bool(r.excluded_from_ppg),
                        "league_avg": float(r.league_avg), "league_median": float(r.league_median)}
                       for r in mine(sides).itertuples()],
+            "games": [{"season": int(r.season), "week": int(r.week), "label": r.label, "opponent_key": r.opponent_key,
+                       "points": float(r.points), "opponent_points": float(r.opponent_points), "result": r.result,
+                       "mvp": r.mvp} for r in every[every["manager_key"] == key].itertuples()],
             "playoff_weeks": [{"season": int(r.season), "week": int(r.week), "round": r.round,
                                "opponent_key": r.opponent_key, "points": float(r.points), "result": r.result}
                               for r in mine(playoffs).itertuples()],
