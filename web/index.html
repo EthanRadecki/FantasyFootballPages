@@ -15,29 +15,42 @@
 
 <div class="bg-wrap"><div class="bg-grain"></div><div class="bg-gradient"></div></div>
 
-<div class="content">
+<div class="content home">
 
   <nav class="glass" id="site-nav"></nav>
   <div class="mobile-menu" id="mobile-menu"></div>
 
-  <div class="hero glass" id="hero"></div>
+  <section class="home-now glass" id="now" aria-labelledby="now-title" hidden></section>
 
-  <a class="champ-banner glass" id="champion" hidden></a>
+  <section class="home-section" id="rafters" aria-labelledby="rafters-title" hidden>
+    <h2 id="rafters-title">The Rafters</h2>
+    <div class="rafters-rod"></div>
+    <div class="rafters" id="rafters-row"></div>
+  </section>
 
-  <div class="home-leaderboard" id="leaderboard">
+  <section class="home-section" id="best" aria-labelledby="best-title" hidden>
+    <h2 id="best-title">Best at what</h2>
+    <div class="plaques" id="plaques"></div>
+  </section>
+
+  <section class="home-section home-leaderboard" id="leaderboard" aria-labelledby="board-title">
     <div class="section-heading">
-      <h2>All-Time Leaderboard</h2>
-      <p id="leaderboard-note">Click any column to sort</p>
+      <h2 id="board-title">All-Time Leaderboard</h2>
+      <p id="leaderboard-note">Tap a column to sort</p>
     </div>
-    <div class="table-wrap glass lb-table-wrap">
+    <div class="lb-table-wrap">
       <table class="lb-table" id="leaderboardTable">
         <thead></thead>
         <tbody><tr><td colspan="99"><div class="data-state data-state-loading">Loading&hellip;</div></td></tr></tbody>
       </table>
     </div>
-  </div>
+    <p class="lb-key" id="leaderboard-key"></p>
+  </section>
 
-  <div class="nav-grid" id="cards"></div>
+  <section class="home-section" id="contents" aria-labelledby="contents-title">
+    <h2 id="contents-title">Table of Contents</h2>
+    <div class="toc" id="toc"></div>
+  </section>
 
   <footer id="site-footer"></footer>
 
