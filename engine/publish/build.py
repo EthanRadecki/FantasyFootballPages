@@ -66,6 +66,7 @@ class BuildContext:
     legacy_site: bool = True                     # build on the current (Stage A) site and write its legacy views
     league_dir: Path | None = None               # the folder of league.yaml (editorial files live beside it)
     cache: dict = field(default_factory=dict)    # shared work between publishers (legacy-mode inputs)
+    published: dict = field(default_factory=dict)   # path -> payload of every page model built so far (run_build)
 
     @cached_property
     def names(self) -> dict[str, str]:
@@ -122,8 +123,11 @@ def run_build(ctx: BuildContext, out: Path, publishers: list | None = None) -> B
     # gets config.json and the page models only, until the Stage B pages read them (docs/PUBLISH_PLAN.md)
     copied = [str(p).replace("\\", "/") for p in copy_site(ctx.site_root, out)] if ctx.legacy_site else []
     outputs = []
+    ctx.published.clear()
     for pub in publishers:
-        outputs += [o for o in pub.outputs(ctx) if o.schema or ctx.legacy_site]
+        made = [o for o in pub.outputs(ctx) if o.schema or ctx.legacy_site]
+        ctx.published.update({o.path: o.payload for o in made if o.schema})   # later publishers may summarize them
+        outputs += made
     # config.json last: its page list keeps only pages whose data this build produced
     ctx.config["pages"] = pages_for(ctx.cfg.get("features"), {o.path for o in outputs})
     outputs.insert(0, Output("config.json", ctx.config, config_json.SCHEMA, config_json.SCHEMA_VERSION))

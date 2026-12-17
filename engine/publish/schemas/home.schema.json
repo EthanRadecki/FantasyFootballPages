@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "home",
+  "title": "data/v1/home.json: the home page's summary of the other pages (index.html): skills, champions, this week",
+  "type": "object",
+  "required": ["meta", "skills", "champions", "now"],
+  "additionalProperties": false,
+  "$defs": {
+    "key": {"type": "string", "pattern": "^m_[0-9a-f]{12}$"},
+    "opt_int": {"type": ["integer", "null"]},
+    "skill": {
+      "type": "object",
+      "required": ["manager_key", "ranks"],
+      "additionalProperties": false,
+      "properties": {
+        "manager_key": {"$ref": "#/$defs/key"},
+        "draft": {"type": "number"},
+        "trades": {"type": "number"},
+        "waivers": {"type": "number"},
+        "missed_wins": {"type": "integer", "minimum": 0},
+        "luck": {"type": "number"},
+        "luck_seasons": {"type": "integer", "minimum": 1},
+        "ranks": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "round": {
+      "type": "object",
+      "required": ["label", "week", "points", "opponent_key", "opponent_points"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {"type": "string"}, "week": {"type": "integer"}, "points": {"type": "number"},
+        "opponent_key": {"$ref": "#/$defs/key"}, "opponent_points": {"type": "number"}
+      }
+    },
+    "champion": {
+      "type": "object",
+      "required": ["season", "manager_key", "team_name", "wins", "losses", "ties", "rounds"],
+      "additionalProperties": false,
+      "properties": {
+        "season": {"type": "integer"}, "manager_key": {"$ref": "#/$defs/key"},
+        "team_name": {"type": ["string", "null"]},
+        "wins": {"type": "integer"}, "losses": {"type": "integer"}, "ties": {"type": "integer"},
+        "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}}
+      }
+    },
+    "matchup": {
+      "type": "object",
+      "required": ["manager_key", "opponent_key"],
+      "additionalProperties": false,
+      "properties": {
+        "manager_key": {"$ref": "#/$defs/key"}, "opponent_key": {"$ref": "#/$defs/key"},
+        "seed": {"$ref": "#/$defs/opt_int"}, "opponent_seed": {"$ref": "#/$defs/opt_int"},
+        "win_prob": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "h2h": {"oneOf": [{"type": "null"}, {"type": "object", "required": ["wins", "losses", "ties"],
+                 "properties": {"wins": {"type": "integer"}, "losses": {"type": "integer"}, "ties": {"type": "integer"}}}]}
+      }
+    }
+  },
+  "properties": {
+    "meta": {"type": "object", "required": ["schema", "schema_version"],
+             "properties": {"schema": {"const": "home"}, "schema_version": {"const": 1}}},
+    "skills": {"type": "array", "items": {"$ref": "#/$defs/skill"}},
+    "champions": {"oneOf": [{"type": "null"}, {"type": "array", "items": {"$ref": "#/$defs/champion"}}]},
+    "now": {"oneOf": [{"type": "null"}, {
+      "type": "object",
+      "required": ["kind", "season", "week", "label", "matchups"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["playoffs", "week"]},
+        "season": {"type": "integer"}, "week": {"type": "integer"},
+        "label": {"type": ["string", "null"]}, "theme": {"type": ["string", "null"]},
+        "preview": {"type": "boolean"}, "trials": {"$ref": "#/$defs/opt_int"},
+        "favorite": {"type": "object", "required": ["manager_key", "odds_title"],
+                     "properties": {"manager_key": {"$ref": "#/$defs/key"}, "odds_title": {"type": "number"}}},
+        "matchups": {"type": "array", "items": {"$ref": "#/$defs/matchup"}}
+      }
+    }]}
+  }
+}
