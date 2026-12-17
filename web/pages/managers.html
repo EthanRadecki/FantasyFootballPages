@@ -20,13 +20,10 @@
   <nav class="glass" id="site-nav"></nav>
   <div class="mobile-menu" id="mobile-menu"></div>
 
-  <div class="page-header glass">
-    <h1>Manager Profiles</h1>
-    <p>Select a manager to view their full career dashboard</p>
-  </div>
+  <h1 class="visually-hidden">Manager Profiles</h1>
 
-  <!-- MANAGER SELECTOR GRID (one pill per visible manager, from config.json) -->
-  <div class="mgr-grid" id="mgr-grid"><div class="data-state data-state-loading">Loading&hellip;</div></div>
+  <!-- MANAGER PICKER (one tile per visible manager, from config.json; scrolls sideways) -->
+  <div class="mgr-grid" id="mgr-grid" role="group" aria-label="Choose a manager"><div class="data-state data-state-loading">Loading&hellip;</div></div>
 
   <!-- SELECT PROMPT (shown when no manager selected) -->
   <div class="select-prompt glass" id="select-prompt">
@@ -37,67 +34,39 @@
   <!-- MANAGER PROFILE (hidden until selection) -->
   <div id="manager-profile">
 
-    <!-- PROFILE HEADER -->
-    <div class="profile-header glass">
+    <!-- PROFILE HEADER: the manager's team color as a light fill, and the compare picker -->
+    <div class="profile-header">
       <img class="profile-logo" id="profile-logo" src="" alt="">
       <div class="profile-name-wrap">
-        <div class="profile-name" id="profile-name"></div>
+        <h2 class="profile-name" id="profile-name"></h2>
         <div class="profile-subtitle" id="profile-subtitle"></div>
-        <div class="profile-champ-badges" id="profile-badges"></div>
       </div>
+      <label class="compare-pick">
+        <span class="compare-label">Compare with</span>
+        <select id="compare-select"></select>
+      </label>
     </div>
 
-    <!-- CAREER STATS -->
-    <div class="career-grid">
-      <div class="career-stat glass">
-        <div class="stat-value" id="stat-wins"></div>
-        <div class="stat-label">Wins</div>
-        <div class="stat-rank" id="rank-wins"></div>
-      </div>
-      <div class="career-stat glass">
-        <div class="stat-value" id="stat-losses"></div>
-        <div class="stat-label">Losses</div>
-        <div class="stat-rank" id="rank-losses"></div>
-      </div>
-      <div class="career-stat glass">
-        <div class="stat-value" id="stat-winpct"></div>
-        <div class="stat-label">Win %</div>
-        <div class="stat-rank" id="rank-winpct"></div>
-      </div>
-      <div class="career-stat glass">
-        <div class="stat-value" id="stat-playoffs"></div>
-        <div class="stat-label">Playoffs</div>
-        <div class="stat-rank" id="rank-playoffs"></div>
-      </div>
-      <div class="career-stat glass">
-        <div class="stat-value" id="stat-champs"></div>
-        <div class="stat-label">Championships</div>
-      </div>
-      <div class="career-stat glass">
-        <div class="stat-value" id="stat-pfg"></div>
-        <div class="stat-label">Career PF/G</div>
-        <div class="stat-rank" id="rank-pfg"></div>
-      </div>
+    <!-- ONE SEASON SWITCH: drives the stat cards, the scouting report, head-to-head and every section marked below -->
+    <div class="season-switch">
+      <div class="season-switch-head"><span class="season-switch-label">Season</span><span class="season-switch-note" id="season-note"></span></div>
+      <div class="season-bar" id="season-bar" role="group" aria-label="Choose a season"></div>
     </div>
 
-    <!-- RIVALRIES -->
-    <div class="rivalry-row">
-      <div class="rivalry-card glass">
-        <img class="rivalry-logo" id="rival-best-logo" src="" alt="">
-        <div class="rivalry-info">
-          <div class="rivalry-label best">Best Matchup</div>
-          <div class="rivalry-name" id="rival-best-name"></div>
-          <div class="rivalry-record" id="rival-best-record"></div>
-        </div>
-      </div>
-      <div class="rivalry-card glass">
-        <img class="rivalry-logo" id="rival-worst-logo" src="" alt="">
-        <div class="rivalry-info">
-          <div class="rivalry-label worst">Worst Matchup</div>
-          <div class="rivalry-name" id="rival-worst-name"></div>
-          <div class="rivalry-record" id="rival-worst-record"></div>
-        </div>
-      </div>
+    <!-- STAT CARDS -->
+    <div class="stat-cards" id="stat-cards"></div>
+
+    <!-- SCOUTING REPORT: league rank in each skill (data/v1/home.json) -->
+    <div class="scout glass" id="scout" hidden>
+      <div class="scout-head"><h3>Scouting Report</h3><span id="scout-note"></span></div>
+      <div class="scout-grid" id="scout-grid"></div>
+    </div>
+
+    <!-- HEAD-TO-HEAD: one tile per opponent, tap one for every game -->
+    <div class="chart-section h2h-section">
+      <div class="h2h-head"><div class="chart-section-label">Head-to-Head</div><span>Tap an opponent for every game</span></div>
+      <div class="opp-grid" id="opp-grid"></div>
+      <div class="rival-panel" id="rival-panel"></div>
     </div>
 
     <!-- SEASON TABLE -->
@@ -128,7 +97,6 @@
       <div class="chart-section-label">Best Single-Week Performances</div>
       <div class="chart-area glass" style="padding:1.25rem 1.5rem;">
         <div class="fingerprint-filter-row bsw-filter-row" data-filter="pos"></div>
-        <div class="fingerprint-filter-row bsw-filter-row" data-filter="year"></div>
         <div class="bsw-podium" id="bsw-podium"></div>
         <div class="table-wrap">
           <table class="season-table" id="bsw-table">
@@ -156,7 +124,6 @@
       <div class="chart-section-label">Franchise Leaders</div>
       <div class="chart-area glass" style="padding:1.25rem 1.5rem;">
         <div class="fingerprint-filter-row fl-filter-row" data-filter="pos"></div>
-        <div class="fingerprint-filter-row fl-filter-row" data-filter="year"></div>
         <div class="table-wrap">
           <table class="season-table fl-table" id="franchise-leaders-table">
             <thead>
@@ -189,7 +156,6 @@
       <div class="chart-section-label">Workhorse vs. Rental</div>
       <div class="chart-area glass" style="padding:1.25rem 1.5rem;">
         <div class="fingerprint-filter-row fl-filter-row" data-filter="pos"></div>
-        <div class="fingerprint-filter-row fl-filter-row" data-filter="year"></div>
         <p style="font-size:0.75rem;color:var(--muted);margin:0.75rem 0;">
           Top 50 players by total points. Bubble size is total points, ring color is position, and headshots fill in where a match exists.
         </p>
@@ -212,7 +178,6 @@
       <div class="chart-section-label">Roster Timeline</div>
       <div class="chart-area glass" style="padding:1.25rem 1.5rem;">
         <div class="fingerprint-filter-row fl-filter-row" data-filter="pos"></div>
-        <div class="fingerprint-filter-row fl-filter-row" data-filter="year"></div>
         <p style="font-size:0.75rem;color:var(--muted);margin:0.75rem 0 0.9rem;">
           Top 20 players by total points. Solid segments are weeks started, faded segments are weeks benched or on IR. Dotted lines mark weeks 5/9/13; the dashed red line marks the start of that season's playoffs.
         </p>
@@ -290,7 +255,7 @@
           <canvas id="chart-fingerprint"></canvas>
         </div>
         <p style="font-size:0.7rem;color:var(--muted);font-style:italic;margin-top:0.75rem;text-align:center;">
-          Outer edge = league high for that trait in that period. Hover each point for raw values. Career shown by default.
+          Outer edge = league high for that trait in that period. Hover each point for raw values.
         </p>
       </div>
     </div>
@@ -300,7 +265,7 @@
       <div class="chart-section-label">Draft Board Performance Map</div>
       <div class="chart-area glass" style="padding:1.25rem 1.5rem;">
         <p style="font-size:0.72rem;color:var(--muted);margin-bottom:1rem;line-height:1.5;">
-          Each cell is one draft slot across all seasons. Green means surplus value found there, red means capital lost. Grey cells were never picked at. Hover any cell for details.
+          <span id="heatmap-scope">Each cell is one draft slot across all seasons.</span> Green means surplus value found there, red means capital lost. Grey cells were never picked at. Hover any cell for details.
         </p>
         <div class="heatmap-wrap">
           <div class="heatmap-grid" id="heatmap-grid"></div>
