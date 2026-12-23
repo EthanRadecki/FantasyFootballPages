@@ -47,17 +47,19 @@ function resultFor(roundIdx, a, b) {
   if (!r) return null;
   return r.games.find(function (g) { return (g.a === a && g.b === b) || (g.a === b && g.b === a); }) || null;
 }
-function teamRow(t, game) {
+function teamRow(t, game, first) {
+  // the preview's own round keeps the title odds it was frozen with, also once its scores are in
   var cls = game ? (game.winner === t.manager_key ? ' won' : ' lost') : '';
   var score = game ? f1(game.a === t.manager_key ? game.a_points : game.b_points) : t.record;
-  var odds = game || P.analysis.results.length ? '' : '<span class="od num" title="Title odds">' + pc(t.odds_title) + '</span>';
+  var odds = first && t.odds_title !== null && t.odds_title !== undefined
+    ? '<span class="od num" title="Title odds">' + pc(t.odds_title) + '</span>' : '';
   return '<div class="pp-tm' + cls + '" style="background:' + tint(t.manager_key) + '"><span class="sd">' + t.seed + '</span>'
     + H.logoHtml(t.manager_key, 'pp-logo') + '<span class="nm">' + H.esc(t.team) + '</span>'
     + '<span class="rec num">' + H.esc(score) + '</span>' + odds + '</div>';
 }
-function slot(a, b, game, href) {
+function slot(a, b, game, href, first) {
   var tag = href ? 'a' : 'div';
-  return '<' + tag + ' class="pp-slot"' + (href ? ' href="' + href + '"' : '') + '>' + teamRow(a, game) + teamRow(b, game) + '</' + tag + '>';
+  return '<' + tag + ' class="pp-slot"' + (href ? ' href="' + href + '"' : '') + '>' + teamRow(a, game, first) + teamRow(b, game, first) + '</' + tag + '>';
 }
 function tbd(x, y) { return '<div class="pp-slot tbd"><div class="pp-tm">' + H.esc(x) + '</div><div class="pp-tm">' + H.esc(y) + '</div></div>'; }
 
@@ -87,14 +89,14 @@ function bracketHtml() {
     var label = roundName(weeks[k], k === 0 ? (P.round_label || P.round) : (k === rounds.length - 1 ? 'Championship' : 'Next round'));
     var body = slots.map(function (s) {
       if (!s.a || !s.b) return tbd(s.a ? s.a.team : s.la, s.b ? s.b.team : s.lb);
-      return slot(s.a, s.b, resultFor(k, s.a.manager_key, s.b.manager_key), s.href);
+      return slot(s.a, s.b, resultFor(k, s.a.manager_key, s.b.manager_key), s.href, k === 0);
     });
     var halves = [];
     var per = k === 0 ? 2 : 1;      // first round in pairs; later slots sit between the pairs they follow
     for (var i = 0; i < body.length; i += per) halves.push('<div class="pp-half">' + body.slice(i, i + per).join('') + '</div>');
     return '<div class="pp-col' + (k === 1 && rounds.length === 3 ? ' sf' : '') + '"><h3>' + H.esc(label) + '</h3>'
       + '<div class="wk">' + (weeks[k] ? 'Week ' + weeks[k] : '') + '</div>'
-      + (k === 0 && !A.results.length ? '<div class="pp-oddkey">Title odds</div>' : '')
+      + (k === 0 ? '<div class="pp-oddkey">Title odds</div>' : '')
       + '<div class="slots">' + halves.join('') + '</div></div>';
   });
   // the title column
@@ -105,7 +107,7 @@ function bracketHtml() {
     + (champ ? H.logoHtml(champ.manager_key, 'pp-logo') + '<span class="champ">' + H.esc(champ.team) + '</span><span>' + H.esc(H.nameOf(champ.manager_key)) + '</span>'
              : CUP + '<span>' + P.season + ' Champion</span>') + '</div></div>');
   var src = A.round_weeks.map(function (w) { return 'Week ' + w + ' ' + (A.odds_source[String(w)] === 'projection' ? 'projections' : 'season scoring'); }).join(' &middot; ');
-  var note = A.results.length ? '' : '<div class="pp-oddnote">Title odds: ' + A.trials.toLocaleString() + ' simulated brackets, each round scored from that week (' + src + ')</div>';
+  var note = '<div class="pp-oddnote">' + (A.results.length ? 'Title odds as previewed: ' : 'Title odds: ') + A.trials.toLocaleString() + ' simulated brackets, each round scored from that week (' + src + ')</div>';
   return '<div class="glass pp-bracket cols-' + cols.length + '">' + cols.join('') + note + '</div>';
 }
 
