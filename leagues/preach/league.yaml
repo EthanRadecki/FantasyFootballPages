@@ -126,7 +126,7 @@ analysis:
     - { manager: ben-castaldo, season: 2024, week: 14, from: [ppg] }   # sat lineup; loss still counts
   projection_overrides:         # ESPN projections replaced by hand while ESPN is stale (playoff preview lineups and odds)
     - { player_id: 4596448, name: Bucky Irving, season: 2026, from_week: 15, points: 0, note: retired }
-    - { player_id: 4430871, name: Sean Tucker, season: 2026, from_week: 16, to_week: 17, same_as_week: 15, note: Irving's role }
+    - { player_id: 4430871, name: Sean Tucker, season: 2026, from_week: 16, to_week: 17, same_as_week: 16, note: Irving's role }   # week 17 = his week-16 projection (Ethan, 2026-12-23)
   adp:
     library: fantasypros_ppr    # engine/data/adp/: market ADP by season, PPR, for seasons without a draft-day ESPN copy
     snapshot_max_days: 3        # ESPN's own ADP is used only if engine pull saved it within 3 days of the draft

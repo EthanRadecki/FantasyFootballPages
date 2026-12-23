@@ -24,7 +24,14 @@ publish`, or the rankings editor), which sets `"status": "published"`. A file
 without a status is published (every week before 2026 week 6).
 
 Other editorial files in the folder (`<season>_playoff_<round>.json`, the
-playoff previews) are published as written.
+playoff previews) are published as written. A preview's computed side (team
+profiles, comps, odds, win probabilities) is frozen the same way: `engine
+rankings freeze` writes snapshots/rankings/<season>_playoff_<round>.json with
+the season's playoff_profiles, playoff_comps and playoff_pairs rows as they
+stand, run by the Thursday-morning deploy for the round about to be played
+(Ethan, 2026-12-23: frozen just before the fantasy week starts). Every later
+build shows the frozen numbers; only the round results keep updating. Until a
+round is frozen its preview shows the live analysis.
 
 Rules (METRICS_REFERENCE, Weekly Rankings):
     record_to_date  "W-L" ("W-L-T" with ties) over the season's regular-season
@@ -211,6 +218,31 @@ def next_week(tables: dict) -> tuple[tuple[int, int] | None, str]:
     if picks is None or picks[(picks["season"] == season) & picks["player_id"].notna()].empty:
         return None, f"{season}: the draft is not done yet"
     return (season, week), ""
+
+
+def round_slug(label: str) -> str:
+    """A playoff round's name as preview files spell it: "Quarterfinals" -> "quarterfinals",
+    "The Round of 15" -> "round_of_15"."""
+    t = re.sub(r"^the\s+", "", str(label).strip().lower())
+    return re.sub(r"[^a-z0-9]+", "_", t).strip("_")
+
+
+def remembered_overrides(league_dir: Path | None) -> dict:
+    """The projection overrides frozen with the league's playoff previews, (player_id, season, week)
+    -> points, newest freeze last (it wins): what a same_as_week override falls back to once its
+    source week has left the projection pull."""
+    out, snaps = {}, load_folder(league_dir, SNAPSHOT_DIR) if league_dir else {}
+    for _, snap in sorted(((n, d) for n, d in snaps.items() if PREVIEW_FILE.match(n)),
+                          key=lambda nd: str(nd[1].get("frozen_at") or "")):
+        for row in (snap.get("tables") or {}).get("playoff_profiles") or []:
+            adj = row.get("adjustments")
+            for a in (json.loads(adj) if isinstance(adj, str) else adj) or []:
+                out[(int(a["player_id"]), int(row["season"]), int(a["week"]))] = float(a["points"])
+    return out
+
+
+def week_snapshots(files: dict[str, dict]) -> dict[str, dict]:
+    return {n: d for n, d in files.items() if WEEK_FILE.match(n)}
 
 
 def preview_files(files: dict[str, dict]) -> dict[str, dict]:

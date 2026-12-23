@@ -128,3 +128,15 @@ One editorial file per round, `leagues/<league>/editorial/rankings/<season>_play
 page (bracket, stats, comps, odds, results) is computed at build time. Commit the file and push: the
 push deploys it. The live season's newest preview opens first on Weekly Rankings.
 
+**Frozen odds.** The computed side (profiles, comps, odds, win chances, projections) is frozen once
+per round, just before the fantasy week starts: the Thursday 9:07 am (New York) deploy runs
+`engine rankings freeze`, which writes `leagues/<league>/snapshots/rankings/<season>_playoff_<round>.json`
+for the round about to be played and commits it to main (the Friday run does it if Thursday's did not).
+From then on the page shows those numbers; only the round results keep updating. In the live season
+the odds start from the round being played: rounds already played are fixed at their real winners,
+and the win chances are for that round's pairs from that round's week. To freeze at another time, use
+Actions, Deploy, Run workflow with "Freeze the playoff preview"; to re-freeze a round on purpose,
+`python -m engine.cli rankings freeze leagues/preach/league.yaml --season 2026 --round Semifinals --force`
+in the Codespace (after `engine update`), then commit the snapshot. `build --verify` lists each
+preview as frozen or not.
+

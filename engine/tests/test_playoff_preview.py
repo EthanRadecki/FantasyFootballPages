@@ -201,3 +201,99 @@ def test_projection_override_can_copy_another_weeks_projection():
     out, applied = PP.apply_overrides(proj, ov)
     assert out.set_index("week")["projected_points"].to_dict() == {15: 14.0, 16: 14.0, 17: 14.0}
     assert [(a["week"], a["points"]) for a in applied] == [(16, 14.0), (17, 14.0)]
+
+
+def test_simulate_fixes_rounds_already_played():
+    pairs = [(1, 4), (2, 3)]
+    sd = {s: 10.0 for s in (1, 2, 3, 4)}
+    even = [{s: 100.0 for s in sd}, {s: 100.0 for s in sd}]
+    odds = PP.simulate(pairs, even, sd, trials=20_000, played=[{4, 2}])     # the 4 and 2 seeds won round one
+    assert odds[1][-1] == 0.0 and odds[3][-1] == 0.0 and odds[4][0] == 1.0
+    assert abs(odds[4][-1] - 0.5) < 0.02 and abs(odds[2][-1] - 0.5) < 0.02
+    assert PP.round_pairs(pairs, [{4, 2}]) == [(2, 4)]
+    assert PP.round_pairs(pairs, []) == pairs
+
+
+def test_live_season_odds_start_from_the_round_being_played():
+    tables, results, keys = _league()
+    ms = results["manager_seasons"]
+    live = ms[ms["season"] == 2026].sort_values("playoff_seed")
+    s = {int(r.playoff_seed): r.manager_key for r in live.itertuples()}
+    extra = [{"season": 2026, "week": 7, "week_label": "Playoff Round 1", "is_playoff": True, "team_a_key": s[1],
+              "team_b_key": s[4], "team_a_points": 90.0, "team_b_points": 110.0, "team_a_result": "L", "team_b_result": "W",
+              "game_id": 900},
+             {"season": 2026, "week": 7, "week_label": "Playoff Round 1", "is_playoff": True, "team_a_key": s[2],
+              "team_b_key": s[3], "team_a_points": 120.0, "team_b_points": 100.0, "team_a_result": "W", "team_b_result": "L",
+              "game_id": 901}]
+    results["games"] = pd.concat([results["games"], pd.DataFrame(extra)], ignore_index=True)
+    out = PP.analyze_playoff_preview(tables, results)
+    prof = out["playoff_profiles"].set_index(["season", "seed"])
+    assert prof.loc[(2026, 1), "odds_title"] == 0.0 and prof.loc[(2026, 3), "odds_title"] == 0.0
+    assert prof.loc[(2026, 4), "odds_final"] == 1.0 and prof.loc[(2026, 2), "odds_final"] == 1.0
+    assert abs(prof.loc[(2026, 2), "odds_title"] + prof.loc[(2026, 4), "odds_title"] - 1.0) < 1e-6
+    pairs = out["playoff_pairs"]
+    p = pairs[pairs["season"] == 2026].set_index(["higher_seed", "lower_seed"])
+    assert pd.notna(p.loc[(2, 4), "win_prob"]) and pd.isna(p.loc[(1, 4), "win_prob"])   # the final's pair now
+    # a finished season keeps the odds from before its bracket
+    f = prof.loc[2025]
+    assert 0 < f.loc[1, "odds_title"] < 1
+
+
+def test_frozen_preview_is_read_back_unchanged():
+    from engine.publish.pages.rankings import freeze_tables, frozen_analysis
+    from engine.publish import rankings as R
+    tables, results, keys = _league()
+    analysis = {**results, **PP.analyze_playoff_preview(tables, results)}
+    prof = analysis["playoff_profiles"]
+    s1, s4 = (prof[(prof["season"] == 2026) & (prof["seed"] == n)]["manager_key"].iloc[0] for n in (1, 4))
+    matchups = [{"higher_seed": {"manager_key": s1}, "lower_seed": {"manager_key": s4}}]
+    snap = json.loads(json.dumps({"tables": freeze_tables(analysis, 2026)}))        # through a file
+    assert preview_analysis(2026, matchups, frozen_analysis(snap)) == preview_analysis(2026, matchups, analysis)
+    assert freeze_tables(analysis, 2019) is None
+    assert preview_analysis(2026, matchups, analysis, from_week=8)["round_weeks"] == [8]
+    assert R.round_slug("Quarterfinals") == "quarterfinals" and R.round_slug("The Round of 15") == "round_of_15"
+
+
+def test_freeze_writes_the_round_about_to_be_played_once(tmp_path):
+    from types import SimpleNamespace
+    from engine.publish.pages.rankings import freeze_preview
+    tables, results, keys = _league()
+    analysis = {**results, **PP.analyze_playoff_preview(tables, results)}
+    (tmp_path / "editorial" / "rankings").mkdir(parents=True)
+    cfg = {"seasons": [{"season": 2026, "live": True, "last_completed_week": 6, "regular_season_weeks": 6,
+                        "rounds": {"7": "Semifinals", "8": "Championship"}}]}
+    ctx = SimpleNamespace(config=cfg, analysis=analysis, league_dir=tmp_path)
+    written, what = freeze_preview(ctx)
+    assert what == "froze 2026 Semifinals" and written[0].endswith("2026_playoff_semifinals.json")
+    snap = json.loads((tmp_path / "snapshots" / "rankings" / "2026_playoff_semifinals.json").read_text())
+    assert snap["week"] == 7 and len(snap["tables"]["playoff_profiles"]) == 4
+    assert freeze_preview(ctx)[1] == "2026 Semifinals is already frozen"
+    assert freeze_preview(ctx, force=True)[1] == "froze 2026 Semifinals"
+    assert freeze_preview(ctx, 2026, "Championship")[0][0].endswith("2026_playoff_championship.json")
+    cfg["seasons"][0]["last_completed_week"] = 5
+    assert freeze_preview(ctx)[1] == "2026 week 6 is not a playoff round"
+
+
+def test_same_as_week_keeps_the_frozen_value_once_its_week_is_played(tmp_path):
+    from engine.publish import rankings as R
+    rows = [{"season": 2026, "week": 17, "source": "roster", "manager_key": "m_aaaaaaaaaaaa", "player_id": 7,
+             "projected_points": 3.0}]
+    o = [{"player_id": 7, "season": 2026, "from_week": 16, "to_week": 17, "points": None, "same_as_week": 16,
+          "name": "Back", "note": "role"}]
+    proj, applied = PP.apply_overrides(pd.DataFrame(rows), o)                 # week 16 gone, nothing remembered
+    assert proj["projected_points"].iloc[0] == 3.0 and applied == []
+    proj, applied = PP.apply_overrides(pd.DataFrame(rows), o, {(7, 2026, 17): 11.5})
+    assert proj["projected_points"].iloc[0] == 11.5 and applied[0]["week"] == 17 and applied[0]["manager_key"] == "m_aaaaaaaaaaaa"
+    # with week 16 still in the pull it is copied, and week 16 itself keeps ESPN's own number
+    both = pd.DataFrame(rows + [{**rows[0], "week": 16, "projected_points": 9.0}])
+    proj, applied = PP.apply_overrides(both, o)
+    assert sorted(proj["projected_points"]) == [9.0, 9.0] and [a["week"] for a in applied] == [17]
+    # remembered values come from the frozen previews' adjustments, newest freeze winning
+    snaps = tmp_path / "snapshots" / "rankings"
+    snaps.mkdir(parents=True)
+    for name, at, pts in (("2026_playoff_quarterfinals.json", "2026-12-17T14:00:00Z", 5.0),
+                          ("2026_playoff_semifinals.json", "2026-12-24T14:07:00Z", 9.0)):
+        R.write_json(snaps / name, {"frozen_at": at, "tables": {"playoff_profiles": [
+            {"season": 2026, "adjustments": json.dumps([{"week": 17, "player_id": 7, "points": pts}])}]}})
+    assert R.remembered_overrides(tmp_path) == {(7, 2026, 17): 9.0}
+    assert R.remembered_overrides(None) == {}

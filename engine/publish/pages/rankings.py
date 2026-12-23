@@ -10,6 +10,9 @@ Outputs
     data/rankings/<season>_playoff_<round>.json legacy views: the editorial previews as written
     data/rankings/manifest.json                 legacy view: generated from the editorial files
 
+A preview whose round is frozen (snapshots/rankings/<season>_playoff_<round>.json, `engine rankings
+freeze`) is built from the frozen analysis rows; the round results always come from the games.
+
 Draft weeks (`"status": "draft"`, engine/publish/rankings.py) are left out of every output
 until they are published; `--verify` lists them with anything that would stop publishing.
 
@@ -134,7 +137,37 @@ def _num(x):
     return None if x is None or (isinstance(x, float) and x != x) else float(x)
 
 
-def preview_analysis(season: int, matchups: list[dict], analysis: dict) -> dict | None:
+PREVIEW_TABLES = ("playoff_profiles", "playoff_comps", "playoff_pairs")
+
+
+def freeze_tables(analysis: dict, season: int) -> dict | None:
+    """The season's rows of the preview analysis tables, as JSON records (a preview snapshot)."""
+    import json
+    out = {}
+    for t in PREVIEW_TABLES:
+        df = analysis.get(t)
+        if df is None:
+            return None
+        out[t] = json.loads(df[df["season"] == season].to_json(orient="records"))
+    return out if out["playoff_profiles"] else None
+
+
+def frozen_analysis(snapshot: dict) -> dict:
+    """A preview snapshot back into the analysis tables preview_analysis reads."""
+    import pandas as pd
+    return {t: pd.DataFrame((snapshot.get("tables") or {}).get(t) or []) for t in PREVIEW_TABLES}
+
+
+def round_week(cfg_json: dict, season: int, label: str) -> int | None:
+    """The week a playoff round is played, from config.json's round names."""
+    s = next((x for x in cfg_json.get("seasons") or [] if x["season"] == season), None)
+    for w, name in ((s or {}).get("rounds") or {}).items():
+        if R.round_slug(name) == R.round_slug(label):
+            return int(w)
+    return None
+
+
+def preview_analysis(season: int, matchups: list[dict], analysis: dict, from_week: int | None = None) -> dict | None:
     """The computed side of a playoff preview (analytics.playoff_preview): every playoff team's
     profile, comps and bracket odds, the head to head and first-round history of each matchup,
     and the round results played so far. None when the analysis has nothing for the season."""
@@ -164,7 +197,8 @@ def preview_analysis(season: int, matchups: list[dict], analysis: dict) -> dict 
                       for c in (mine.to_dict("records") if len(mine) else [])]})
     first = prof.iloc[0]
     src = _loads(first["odds_source"], {})
-    out = {"teams": teams, "round_weeks": [int(w) for w in src], "odds_source": src,
+    weeks = [int(w) for w in src if from_week is None or int(w) >= from_week]   # the preview's round onward
+    out = {"teams": teams, "round_weeks": weeks, "odds_source": src,
            "trials": __import__("engine.analytics.playoff_preview", fromlist=["TRIALS"]).TRIALS, "matchups": []}
     pv = pairs[pairs["season"] == season] if pairs is not None else None
     for m in matchups:
@@ -300,7 +334,7 @@ class RankingsPublisher:
         got = self._inputs(ctx)
         if got is None:
             return []
-        editorial, _, lookup, views = got
+        editorial, snaps, lookup, views = got
         hidden = excluded_manager_keys(ctx.cfg)
         teams = ctx.tables["teams"]
         from engine.publish.pages.headshots import id_resolver, name_rows
@@ -314,7 +348,10 @@ class RankingsPublisher:
         for name, data in R.preview_files(editorial).items():
             outs.append(Output(f"{LEGACY_DIR}/{name}", data))
             model = preview_model(data, lookup)
-            computed = preview_analysis(int(model["season"]), model["matchups"], ctx.analysis)
+            frozen = snaps.get(name)
+            season = int(model["season"])
+            computed = preview_analysis(season, model["matchups"], frozen_analysis(frozen) if frozen else ctx.analysis,
+                                        round_week(ctx.config, season, model.get("round_label") or model.get("round") or ""))
             if computed is not None:
                 computed["results"] = preview_results(int(model["season"]), games_table(ctx))
                 model["analysis"] = computed
@@ -351,7 +388,17 @@ class RankingsPublisher:
         checks += self._check_generator(ctx, gold, snaps, lookup)
         checks += self._info_live(ctx, editorial, snaps)
         checks += self._info_drafts(all_files, snaps, lookup)
+        checks += self._info_previews(editorial, snaps)
         return checks
+
+    def _info_previews(self, editorial: dict, snaps: dict) -> list[str]:
+        """Which playoff previews show frozen numbers and which still move with every build."""
+        out = []
+        for name in R.preview_files(editorial):
+            snap = snaps.get(name)
+            out.append(f"INFO  preview {name}: " + (f"frozen {snap.get('frozen_at', '')}" if snap else
+                                                     "not frozen: its odds move with every build until `engine rankings freeze`"))
+        return out
 
     def _info_drafts(self, files: dict, snaps: dict, lookup: dict) -> list[str]:
         """Draft weeks waiting to be published, and what would stop each one."""
@@ -369,7 +416,8 @@ class RankingsPublisher:
         from engine.publish.build import _schema
         ed_v = jsonschema.Draft202012Validator(_schema(EDITORIAL_SCHEMA))
         sn_v = jsonschema.Draft202012Validator(_schema(SNAPSHOT_SCHEMA))
-        files = [(n, d, ed_v) for n, d in R.week_files(editorial).values()] + [(n, d, sn_v) for n, d in snaps.items()]
+        files = [(n, d, ed_v) for n, d in R.week_files(editorial).values()] + \
+            [(n, d, sn_v) for n, d in R.week_snapshots(snaps).items()]
         c = Comparison("rankings editorial and snapshot files vs their JSON schemas", len(files), len(files))
         bad = []
         for n, d, v in files:
@@ -554,6 +602,42 @@ def write_week(ctx, season: int, week: int, force: bool = False) -> list[str]:
         R.write_json(ed_path, draft)
         written.append(str(ed_path))
     return written
+
+
+def freeze_preview(ctx, season: int | None = None, round_label: str | None = None, force: bool = False,
+                   note: str | None = None) -> tuple[list[str], str]:
+    """`engine rankings freeze`, run by the Thursday-morning deploy: freeze the preview analysis of the
+    playoff round about to be played (the live season's next week, when it is a playoff week), or of
+    the season and round given. Never rewrites a frozen round unless forced. (paths written, what happened)."""
+    from datetime import datetime, timezone
+    base = R.league_dir(ctx)
+    if base is None or not (base / R.EDITORIAL_DIR).is_dir():
+        return [], "this league writes no weekly rankings (no editorial/rankings folder)"
+    seasons = ctx.config.get("seasons") or []
+    if season is None or round_label is None:
+        live = [s for s in seasons if s.get("live")]
+        if not live:
+            return [], "no live season"
+        s = live[-1]
+        week = (s.get("last_completed_week") or 0) + 1
+        label = (s.get("rounds") or {}).get(str(week))
+        if week <= (s.get("regular_season_weeks") or 0) or not label:
+            return [], f"{s['season']} week {week} is not a playoff round"
+        season, round_label = s["season"], label
+    else:
+        week = round_week(ctx.config, int(season), round_label)
+    name = f"{int(season)}_playoff_{R.round_slug(round_label)}.json"
+    path = base / R.SNAPSHOT_DIR / name
+    if path.exists() and not force:
+        return [], f"{season} {round_label} is already frozen"
+    tables = freeze_tables(ctx.analysis, int(season))
+    if tables is None:
+        return [], f"{season}: no playoff preview analysis to freeze yet"
+    snap = {"season": int(season), "round": R.round_slug(round_label), "round_label": round_label, "week": week,
+            "frozen_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+            **({"note": note} if note else {}), "tables": tables}
+    R.write_json(path, snap)
+    return [str(path)], f"froze {season} {round_label}"
 
 
 def start_week(ctx) -> tuple[list[str], str]:

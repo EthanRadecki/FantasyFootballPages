@@ -38,6 +38,12 @@ usable projection for every team uses each team's regular-season PF/G instead, r
 odds_source. Hand overrides (league.yaml analysis.projection_overrides, for a player ESPN has not
 caught up on) replace his projection before the lineups are filled, and are listed per team in
 adjustments. win_prob is the first round's probability in closed form from the same numbers.
+
+Live season, once rounds are played: every finished round is fixed at its real winners (the
+simulation starts from the round being played, so a team that is out has 0 from then on), and
+win_prob is the probability for the pairs meeting in the round being played, from that round's
+week. Finished seasons keep the odds as of the end of the regular season (the bracket as it
+looked before the playoffs).
 """
 
 from __future__ import annotations
@@ -191,10 +197,13 @@ def _resume(key: str, season: int, ms: pd.DataFrame, po: pd.DataFrame, reg_all: 
             "rs_ppg": round(float(rs.mean()), 1) if len(rs) else None}
 
 
-def apply_overrides(proj: pd.DataFrame, overrides: list[dict]) -> tuple[pd.DataFrame, list[dict]]:
+def apply_overrides(proj: pd.DataFrame, overrides: list[dict],
+                    remembered: dict | None = None) -> tuple[pd.DataFrame, list[dict]]:
     """Hand overrides of ESPN projections (config.projection_overrides): set the player's projection
     for the weeks named. Returns the projections and, per override and week, which team rostered the
-    player (None when nobody did)."""
+    player (None when nobody did). same_as_week copies ESPN's projection for him that week; once
+    that week is played it leaves the projection pull, and the value the override had when a preview
+    was last frozen is used instead (remembered: (player_id, season, week) -> points)."""
     applied = []
     if not overrides or proj is None or not len(proj):
         return proj, applied
@@ -208,10 +217,20 @@ def apply_overrides(proj: pd.DataFrame, overrides: list[dict]) -> tuple[pd.DataF
         if o.get("same_as_week"):            # ESPN's projection for him in another week
             src = proj[(proj["player_id"] == o["player_id"]) & (proj["season"] == o["season"])
                        & (proj["week"] == o["same_as_week"]) & proj["projected_points"].notna()]
-            if not len(src):
+            hit &= proj["week"] != o["same_as_week"]
+            if not len(src):                 # that week is played: the value frozen with a preview
+                for week in sorted(set(proj.loc[hit, "week"])):
+                    v = (remembered or {}).get((o["player_id"], o["season"], int(week)))
+                    if v is None:
+                        continue
+                    wk = hit & (proj["week"] == week)
+                    proj.loc[wk, "projected_points"] = v
+                    on = proj[wk & (proj["source"] == "roster")]
+                    keys = sorted(set(on["manager_key"].dropna()))
+                    applied.append({"season": o["season"], "week": int(week), "player_id": o["player_id"], "name": o["name"],
+                                    "points": round(float(v), 2), "note": o["note"], "manager_key": keys[0] if keys else None})
                 continue
             points = float(src["projected_points"].iloc[0])
-            hit &= proj["week"] != o["same_as_week"]
         proj.loc[hit, "projected_points"] = points
         on = proj[hit & (proj["source"] == "roster")]
         for week, g in proj[hit].groupby("week"):
@@ -221,7 +240,7 @@ def apply_overrides(proj: pd.DataFrame, overrides: list[dict]) -> tuple[pd.DataF
     return proj, applied
 
 
-def playoff_week_totals(tables: dict, overrides: list[dict] | None = None) -> pd.DataFrame:
+def playoff_week_totals(tables: dict, overrides: list[dict] | None = None, remembered: dict | None = None) -> pd.DataFrame:
     """(season, week, manager_key, proj_points, coverage) for playoff weeks in the projection pull:
     each team's best projected lineup (analytics.projected_sos rules), after any hand overrides."""
     from engine.analytics.projected_sos import _fill, _slots
@@ -230,7 +249,7 @@ def playoff_week_totals(tables: dict, overrides: list[dict] | None = None) -> pd
     if proj is None or not len(proj):
         return pd.DataFrame(columns=cols)
     proj = proj[proj["week"] > proj["season"].map(se["regular_season_periods"])]
-    proj, _ = apply_overrides(proj, overrides or [])
+    proj, _ = apply_overrides(proj, overrides or [], remembered)
     out = []
     for (season, week), wk in proj.groupby(["season", "week"]):
         slots = _slots(tables, int(season))
@@ -256,9 +275,11 @@ def bracket_pairs(seeds: list[int]) -> list[tuple[int, int]] | None:
     return [(order[i], order[i + 1]) for i in range(0, n, 2)]
 
 
-def simulate(pairs: list[tuple[int, int]], mu: list[dict], sd: dict, trials: int = TRIALS, seed: int = SEED) -> dict:
+def simulate(pairs: list[tuple[int, int]], mu: list[dict], sd: dict, trials: int = TRIALS, seed: int = SEED,
+             played: list[set] | None = None) -> dict:
     """mu[r][seed] = expected score in round r. Returns seed -> share of brackets reaching each
-    later round and winning the title: {"r1": ..., ..., "title": ...}."""
+    later round and winning the title: {"r1": ..., ..., "title": ...}. played[r], when given, is the
+    set of seeds that won round r: those rounds are not simulated, their real winners go through."""
     rng = np.random.default_rng(seed)
     seeds = sorted(sd)
     idx = {s: i for i, s in enumerate(seeds)}
@@ -268,7 +289,11 @@ def simulate(pairs: list[tuple[int, int]], mu: list[dict], sd: dict, trials: int
         draws = np.stack([rng.normal(mu[min(r, len(mu) - 1)][s], sd[s], trials) for s in seeds])
         cols = np.arange(trials)
         winners = []
+        fixed = played[r] if played and r < len(played) else None
         for a, b in alive:
+            if fixed is not None:
+                winners.append(np.where(np.isin(a, list(fixed)), a, b))
+                continue
             sa, sb = draws[np.vectorize(idx.get)(a), cols], draws[np.vectorize(idx.get)(b), cols]
             winners.append(np.where(sa >= sb, a, b))
         for s in seeds:
@@ -277,8 +302,37 @@ def simulate(pairs: list[tuple[int, int]], mu: list[dict], sd: dict, trials: int
     return reached
 
 
+def played_rounds(po: pd.DataFrame, season: int, rweeks: list[int], pairs: list[tuple[int, int]],
+                  seed_of: dict[str, int]) -> list[set]:
+    """The seeds that won each finished round of the season, in order, stopping at the first round
+    not finished (a round is finished when all its games are in the games table)."""
+    out, size = [], len(pairs) * 2
+    for r, wk in enumerate(rweeks):
+        g = po[(po["season"] == season) & (po["week"] == wk)]
+        if len(g) != size // 2 ** (r + 1):
+            break
+        won = set()
+        for x in g.itertuples():
+            a, b = seed_of.get(x.team_a_key), seed_of.get(x.team_b_key)
+            if a is None or b is None:
+                return out
+            won.add(a if x.team_a_points >= x.team_b_points else b)
+        out.append(won)
+    return out
+
+
+def round_pairs(pairs: list[tuple[int, int]], played: list[set]) -> list[tuple[int, int]]:
+    """The pairs meeting in the first round not yet played, from the bracket and its winners so far."""
+    cur = list(pairs)
+    for won in played:
+        w = [a if a in won else b for a, b in cur]
+        cur = [tuple(sorted((w[i], w[i + 1]))) for i in range(0, len(w) - 1, 2)]
+    return cur
+
+
 def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozenset(),
-                            excluded_games: set = frozenset(), overrides: list[dict] | None = None) -> dict[str, pd.DataFrame]:
+                            excluded_games: set = frozenset(), overrides: list[dict] | None = None,
+                            remembered: dict | None = None) -> dict[str, pd.DataFrame]:
     ms, games = results.get("manager_seasons"), results.get("games")
     empty = {"playoff_profiles": pd.DataFrame(columns=PROFILE_COLUMNS),
              "playoff_comps": pd.DataFrame(columns=COMP_COLUMNS),
@@ -306,9 +360,10 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
     w = np.array(list(FEATURES.values()))
     po = games[games["is_playoff"].astype(bool)]
     outcomes = _outcomes(ms, po)
-    ptw = playoff_week_totals(tables, overrides)
+    ptw = playoff_week_totals(tables, overrides, remembered)
     proj_all = tables.get("projections")
-    applied = apply_overrides(proj_all[proj_all["week"] > proj_all["season"].map(se["regular_season_periods"])], overrides or [])[1] \
+    applied = apply_overrides(proj_all[proj_all["week"] > proj_all["season"].map(se["regular_season_periods"])], overrides or [],
+                              remembered)[1] \
         if proj_all is not None and len(proj_all) else []
 
     profiles, comps, pairs_out = [], [], []
@@ -355,7 +410,12 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
             src[str(wk)] = "projection" if have else "season"
             mu.append({s: float(got[r.manager_key]) if have else float(r.ppg) for s, r in by_seed.items()})
         sd = {s: max(float(r.sd), 1.0) for s, r in by_seed.items()}
-        odds = simulate(bp, mu, sd) if bp and mu else {}
+        live_season = bool(field["is_live"].fillna(False).astype(bool).any())
+        played = played_rounds(po, season, rweeks, bp, {r.manager_key: s for s, r in by_seed.items()}) \
+            if bp and live_season else []
+        odds = simulate(bp, mu, sd, played=played) if bp and mu else {}
+        now = round_pairs(bp, played) if bp else []        # the pairs meeting in the round being played
+        now_r = min(len(played), len(mu) - 1) if mu else 0
 
         for i, r in field.iterrows():
             seed = int(r.playoff_seed)
@@ -441,8 +501,8 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
                             hp, lp = (x.team_a_points, x.team_b_points) if ka == sa else (x.team_b_points, x.team_a_points)
                             rows.append({"season": int(s), "higher": round(float(hp), 2), "lower": round(float(lp), 2)})
                 wp = None
-                if bp and (sa, sb) in bp and mu:
-                    z = (mu[0][sa] - mu[0][sb]) / sqrt(sd[sa] ** 2 + sd[sb] ** 2)
+                if bp and (sa, sb) in now and mu:
+                    z = (mu[now_r][sa] - mu[now_r][sb]) / sqrt(sd[sa] ** 2 + sd[sb] ** 2)
                     wp = round(0.5 * (1 + erf(z / sqrt(2))), 4)
                 pairs_out.append({"season": season, "higher_key": a.manager_key, "lower_key": b.manager_key,
                                   "higher_seed": sa, "lower_seed": sb, "higher_wins": int(aw), "lower_wins": int(bw),

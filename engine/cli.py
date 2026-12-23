@@ -10,6 +10,8 @@
                                                              the live week's rankings snapshot + editorial draft
     engine rankings start leagues/preach/league.yaml          the next week's snapshot + draft, if not started
     engine rankings publish leagues/preach/league.yaml --week 6 [--season 2026] [--force]
+    engine rankings freeze leagues/preach/league.yaml [--season 2026 --round Semifinals] [--force]
+                                                             freeze a playoff preview's odds (Thursday runs)
                                                              mark a draft week published
 
 See docs/ARCHITECTURE.md and docs/PUBLISH_PLAN.md.
@@ -296,8 +298,9 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                                        odds_cutoff))
     results.update(analyze_playoff_odds({**tables, **results}, exclude, odds_cutoff))
     results.update(analyze_position_impact(tables, results, exclude, odds_cutoff))
+    from engine.publish.rankings import remembered_overrides
     results.update(analyze_playoff_preview(tables, results, exclude, excluded_games(cfg, "ppg"),
-                                            projection_overrides(cfg)))
+                                            projection_overrides(cfg), remembered_overrides(Path(args.path).parent)))
     if "player_stats" in tables and len(tables["player_stats"]):
         results.update(analyze_draft(tables, exclude))
         results.update(analyze_draft_profiles(tables, results, exclude,
@@ -501,6 +504,23 @@ def cmd_rankings_start(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rankings_freeze(args: argparse.Namespace) -> int:
+    """The Thursday-morning run: freeze the preview analysis of the playoff round about to be played."""
+    from engine.publish.pages.rankings import freeze_preview
+
+    ctx = _rankings_ctx(args)
+    if ctx is None:
+        return 1
+    if (args.season is None) != (args.round is None):
+        print("error: pass --season and --round together (or neither, for the round about to be played)")
+        return 1
+    written, what = freeze_preview(ctx, args.season, args.round, force=args.force)
+    print(f"rankings: {what}")
+    for path in written:
+        print(f"wrote {path}")
+    return 0
+
+
 def cmd_rankings_publish(args: argparse.Namespace) -> int:
     """Mark a draft week published (the push deploys it); refused while it has errors."""
     from engine.legacy import name_to_key
@@ -615,6 +635,13 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("path", help="league.yaml")
     start.add_argument("--cache", default=".cache", help="cache root (default .cache)")
     start.set_defaults(func=cmd_rankings_start)
+    frz = rk_sub.add_parser("freeze", help="Freeze a playoff preview's computed side (odds, comps, profiles)")
+    frz.add_argument("path", help="league.yaml")
+    frz.add_argument("--season", type=int, help="with --round: a season's round (default: the round about to be played)")
+    frz.add_argument("--round", help='the round\'s name, as config.json has it (for example "Semifinals")')
+    frz.add_argument("--cache", default=".cache", help="cache root (default .cache)")
+    frz.add_argument("--force", action="store_true", help="re-freeze a round that is frozen already")
+    frz.set_defaults(func=cmd_rankings_freeze)
     pub = rk_sub.add_parser("publish", help="Mark a draft week published (then commit and push it)")
     pub.add_argument("path", help="league.yaml")
     pub.add_argument("--week", type=int, required=True)
