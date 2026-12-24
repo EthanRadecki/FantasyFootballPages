@@ -375,15 +375,22 @@ def late_round(model: dict, computed: dict, analysis: dict, snaps: dict, cfg_jso
     computed["road"] = road
 
 
-def index_model(editorial: dict[str, dict]) -> dict:
+def index_model(editorial: dict[str, dict], cfg_json: dict | None = None) -> dict:
+    """The weekly rankings index: each season's weeks and playoff previews, the previews in the
+    order the rounds are played (from config.json's round names; a round it does not name keeps
+    its place after the named ones)."""
     seasons = []
     for s in R.manifest(editorial):
         labels = s.get("weekLabels") or {}
+        rounds = s.get("playoffRounds") or []
+        if cfg_json:
+            at = {r: round_week(cfg_json, s["season"], r) for r in rounds}
+            rounds = sorted(rounds, key=lambda r: (at[r] is None, at[r] or 0, rounds.index(r)))
         seasons.append({"season": s["season"],
                         "weeks": [{"week": w, "label": labels.get(str(w)), "file": model_path(R.week_stem(s["season"], w) + ".json").split("/")[-1]}
                                   for w in s["weeks"]],
                         "previews": [{"round": r, "file": model_path(f"{s['season']}_playoff_{r}.json").split("/")[-1]}
-                                     for r in s.get("playoffRounds") or []]})
+                                     for r in rounds]})
     return {"seasons": seasons}
 
 
@@ -496,7 +503,7 @@ class RankingsPublisher:
                 model["analysis"] = computed
             outs.append(Output(model_path(name), model, PREVIEW_SCHEMA, VERSION))
         outs.append(Output(f"{LEGACY_DIR}/manifest.json", R.manifest(editorial)))
-        outs.append(Output(f"{MODEL_DIR}/index.json", index_model(editorial), INDEX_SCHEMA, VERSION))
+        outs.append(Output(f"{MODEL_DIR}/index.json", index_model(editorial, ctx.config), INDEX_SCHEMA, VERSION))
         return outs
 
     # ------------------------------------------------------------ verify

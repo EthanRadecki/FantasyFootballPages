@@ -1088,14 +1088,15 @@ function onSeasonChange() {
   var e = seasonEntry(s);
   weekSel.innerHTML = '';
   if (e) {
-    // newest week first, the playoff previews above them
+    // newest week first, the playoff previews above them (the index lists them in the order the
+    // rounds are played, and each one goes on top, so the latest round opens first)
     e.weeks.slice().reverse().forEach(function (w) {
       var opt = document.createElement('option');
       opt.value = w.week;
       opt.textContent = w.label || ('Week ' + w.week);
       weekSel.appendChild(opt);
     });
-    (e.previews || []).slice().reverse().forEach(function (p) {
+    (e.previews || []).forEach(function (p) {
       var opt = document.createElement('option');
       opt.value = p.round;
       opt.textContent = '🏆 ' + p.round.charAt(0).toUpperCase() + p.round.slice(1);

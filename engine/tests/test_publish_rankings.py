@@ -246,6 +246,13 @@ def test_index_model_lists_weeks_and_previews():
     assert s2023["weeks"][-1] == {"week": 15, "label": "End of Season", "file": "2023-w15.json"}
 
 
+def test_index_lists_previews_in_the_order_the_rounds_are_played():
+    ed = {f"2026_playoff_{r}.json": {"season": 2026, "round": r, "matchups": []}
+          for r in ("championship", "quarterfinals", "semifinals")}
+    cfg = {"seasons": [{"season": 2026, "rounds": {"15": "Quarterfinals", "16": "Semifinals", "17": "Championship"}}]}
+    assert [p["round"] for p in pub.index_model(ed, cfg)["seasons"][0]["previews"]] == ["quarterfinals", "semifinals", "championship"]
+
+
 def test_rankings_page_lists_its_data():
     from engine.publish.site import PAGES
 
