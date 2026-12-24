@@ -30,6 +30,11 @@ count in the pool and are never shown as a comp. reasons = up to two traits both
 stand out on (same side of the league average, both at least 0.4 SD from it), plus the top-scorer
 position when it matches.
 
+Later rounds compare against teams that got as far (Ethan, 2026-12-23): pool "semis" is every
+earlier team that played in its season's semifinals, pool "final" every earlier finalist, with the
+same distances and similarity scale as the full pool ("all"). Each pool's rate (pool_rates) counts
+its ten nearest: how many reached the final and won the title.
+
 Odds (fields of 2, 4, 8 or 16 teams with standard seeding: 1 meets the last seed, and the
 winner of 1 v N meets the winner of the middle pair): 50,000 simulated brackets. A team's
 score in a round is normal around its projected total for that round's week (best projected
@@ -70,9 +75,10 @@ POSITIONS = ["QB", "RB", "WR", "TE", "K", "D/ST"]
 PROFILE_COLUMNS = ["season", "manager_key", "seed", "hidden", "team_name", "wins", "losses", "ties", "games", "ppg",
                    "papg", "ppg_rank", "last3", "ceiling", "floor", "sd", "luck_w", "all_play_w", "all_play_l",
                    "star_share", "drafted_share", "top_pos", "shares", "top_players", "path", "resume", "features",
-                   "comp_rate", "odds_semis", "odds_final", "odds_title", "proj", "odds_source", "adjustments"]
+                   "comp_rate", "odds_semis", "odds_final", "odds_title", "proj", "odds_source", "adjustments",
+                   "pool_rates"]
 COMP_COLUMNS = ["season", "manager_key", "rank", "comp_season", "comp_manager_key", "comp_team", "comp_seed",
-                "comp_record", "comp_ppg", "similarity", "outcome", "deep", "reasons", "features"]
+                "comp_record", "comp_ppg", "similarity", "outcome", "deep", "reasons", "features", "pool"]
 PAIR_COLUMNS = ["season", "higher_key", "lower_key", "higher_seed", "lower_seed", "higher_wins", "lower_wins",
                 "meetings", "seed_history", "win_prob"]
 
@@ -174,6 +180,20 @@ def _outcomes(ms: pd.DataFrame, po: pd.DataFrame) -> dict:
                      "Lost " + str(lost["week_label"].iloc[0]).lower().replace("playoff ", ""))
         out[(r.season, r.manager_key)] = {"label": label, "made": True, "title": bool(r.champion),
                                           "deep": label in ("Won title", "Lost final", "Lost semis")}
+    return out
+
+
+def deep_runs(po: pd.DataFrame) -> dict[str, set]:
+    """(season, key) of every team that played in its season's semifinals ("semis") and final
+    ("final"): the last two winners-bracket weeks of the season."""
+    out = {"semis": set(), "final": set()}
+    for season, g in po.groupby("season"):
+        weeks = sorted(g["week"].unique())
+        for name, wk in (("final", weeks[-1]), ("semis", weeks[-2] if len(weeks) > 1 else None)):
+            if wk is None:
+                continue
+            x = g[g["week"] == wk]
+            out[name] |= {(int(season), k) for k in pd.concat([x["team_a_key"], x["team_b_key"]])}
     return out
 
 
@@ -360,6 +380,7 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
     w = np.array(list(FEATURES.values()))
     po = games[games["is_playoff"].astype(bool)]
     outcomes = _outcomes(ms, po)
+    reached = deep_runs(po)
     ptw = playoff_week_totals(tables, overrides, remembered)
     proj_all = tables.get("projections")
     applied = apply_overrides(proj_all[proj_all["week"] > proj_all["season"].map(se["regular_season_periods"])], overrides or [],
@@ -417,36 +438,47 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
         now = round_pairs(bp, played) if bp else []        # the pairs meeting in the round being played
         now_r = min(len(played), len(mu) - 1) if mu else 0
 
+        pools = {"all": pool}
+        for name in ("semis", "final"):
+            pools[name] = pd.Index([j for j in pool if (int(T.loc[j, "season"]), T.loc[j, "manager_key"]) in reached[name]])
         for i, r in field.iterrows():
             seed = int(r.playoff_seed)
-            d = np.sqrt((((X.loc[pool] - X.loc[i]) ** 2) * w).sum(axis=1) / w.sum())
-            d = d * np.where(T.loc[pool, "top_pos"].values == r.top_pos, SAME_TOP_POS, 1.0)
-            order = d.sort_values().index
-            near = [outcomes.get((int(T.loc[j, "season"]), T.loc[j, "manager_key"])) for j in order[:N_NEAR]]
-            near = [o for o in near if o]
-            shown = 0
-            for j in order:
-                c = T.loc[j]
-                if bool(c["hidden"]):
-                    continue
-                shown += 1
-                xi, xj = X.loc[i], X.loc[j]
-                sc = {f: FEATURES[f] * min(abs(xi[f]), abs(xj[f])) - 0.5 * abs(xi[f] - xj[f])
-                      for f in FEATURES if np.sign(xi[f]) == np.sign(xj[f]) and min(abs(xi[f]), abs(xj[f])) >= REASON_MIN}
-                reasons = [[f, "high" if xi[f] > 0 else "low"] for f, v in sorted(sc.items(), key=lambda kv: -kv[1]) if v > 0][:2]
-                if c["top_pos"] == r.top_pos:
-                    reasons.append(["top_pos", r.top_pos])
-                o = outcomes.get((int(c["season"]), c["manager_key"])) or {"label": "", "deep": False}
-                comps.append({"season": season, "manager_key": r.manager_key, "rank": shown,
-                              "comp_season": int(c["season"]), "comp_manager_key": c["manager_key"],
-                              "comp_team": c["team_name"], "comp_seed": int(c["playoff_seed"]) if pd.notna(c["playoff_seed"]) else None,
-                              "comp_record": f"{int(c['wins'])}-{int(c['losses'])}" + (f"-{int(c['ties'])}" if c["ties"] else ""),
-                              "comp_ppg": round(float(c["ppg"]), 1),
-                              "similarity": int(np.clip(round(100 * (1 - d[j] / (2 * med))), 0, 100)),
-                              "outcome": o["label"], "deep": bool(o["deep"]), "reasons": _j(reasons),
-                              "features": _j({f: round(float(xj[f]), 2) for f in FEATURES})})
-                if shown == N_COMPS:
-                    break
+            d_all = np.sqrt((((X.loc[pool] - X.loc[i]) ** 2) * w).sum(axis=1) / w.sum())
+            d_all = d_all * np.where(T.loc[pool, "top_pos"].values == r.top_pos, SAME_TOP_POS, 1.0)
+            pool_rates = {}
+            for pname, pidx in pools.items():
+                d = d_all.loc[pidx]
+                order = d.sort_values().index
+                near = [outcomes.get((int(T.loc[j, "season"]), T.loc[j, "manager_key"])) for j in order[:N_NEAR]]
+                near = [o for o in near if o]
+                if pname == "all":
+                    all_near = near
+                else:
+                    pool_rates[pname] = {"n": len(near), "size": len(pidx), "final": sum(x["label"] in ("Lost final", "Won title") for x in near),
+                                         "titles": sum(x["title"] for x in near)}
+                shown = 0
+                for j in order:
+                    c = T.loc[j]
+                    if bool(c["hidden"]):
+                        continue
+                    shown += 1
+                    xi, xj = X.loc[i], X.loc[j]
+                    sc = {f: FEATURES[f] * min(abs(xi[f]), abs(xj[f])) - 0.5 * abs(xi[f] - xj[f])
+                          for f in FEATURES if np.sign(xi[f]) == np.sign(xj[f]) and min(abs(xi[f]), abs(xj[f])) >= REASON_MIN}
+                    reasons = [[f, "high" if xi[f] > 0 else "low"] for f, v in sorted(sc.items(), key=lambda kv: -kv[1]) if v > 0][:2]
+                    if c["top_pos"] == r.top_pos:
+                        reasons.append(["top_pos", r.top_pos])
+                    o = outcomes.get((int(c["season"]), c["manager_key"])) or {"label": "", "deep": False}
+                    comps.append({"season": season, "manager_key": r.manager_key, "rank": shown,
+                                  "comp_season": int(c["season"]), "comp_manager_key": c["manager_key"],
+                                  "comp_team": c["team_name"], "comp_seed": int(c["playoff_seed"]) if pd.notna(c["playoff_seed"]) else None,
+                                  "comp_record": f"{int(c['wins'])}-{int(c['losses'])}" + (f"-{int(c['ties'])}" if c["ties"] else ""),
+                                  "comp_ppg": round(float(c["ppg"]), 1),
+                                  "similarity": int(np.clip(round(100 * (1 - d[j] / (2 * med))), 0, 100)),
+                                  "outcome": o["label"], "deep": bool(o["deep"]), "reasons": _j(reasons),
+                                  "features": _j({f: round(float(xj[f]), 2) for f in FEATURES}), "pool": pname})
+                    if shown == N_COMPS:
+                        break
             g = lv[lv["manager_key"] == r.manager_key].sort_values("week")
             o = odds.get(seed)
             profiles.append({
@@ -463,15 +495,16 @@ def analyze_playoff_preview(tables: dict, results: dict, exclude: set = frozense
                             "league_avg": [round(float(avg[x]), 2) for x in g["week"]]}),
                 "resume": _j(_resume(r.manager_key, season, ms, po, reg)),
                 "features": _j({f: round(float(X.loc[i, f]), 2) for f in FEATURES}),
-                "comp_rate": _j({"n": len(near), "made": sum(x["made"] for x in near),
-                                 "deep": sum(x["deep"] for x in near), "titles": sum(x["title"] for x in near)}),
+                "comp_rate": _j({"n": len(all_near), "made": sum(x["made"] for x in all_near),
+                                 "deep": sum(x["deep"] for x in all_near), "titles": sum(x["title"] for x in all_near)}),
                 "odds_semis": round(o[-3], 4) if o and len(o) >= 3 else None,
                 "odds_final": round(o[-2], 4) if o and len(o) >= 2 else None,
                 "odds_title": round(o[-1], 4) if o else None,
                 "proj": _j({str(wk): round(m[seed], 2) for wk, m in zip(rweeks, mu)}),
                 "odds_source": _j(src),
                 "adjustments": _j([{k: a[k] for k in ("week", "player_id", "name", "points", "note")}
-                                   for a in applied if a["season"] == season and a["manager_key"] == r.manager_key])})
+                                   for a in applied if a["season"] == season and a["manager_key"] == r.manager_key]),
+                "pool_rates": _j(pool_rates)})
 
         # every pair in the field: head to head, first-round seed history, first-round win probability
         size = len(seeds)

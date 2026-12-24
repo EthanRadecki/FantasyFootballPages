@@ -112,6 +112,16 @@ def week_model(view: dict, lookup: dict[str, str], hidden: set[str], team_names:
     return out
 
 
+def week_ranks(editorial: dict, lookup: dict[str, str], season: int) -> dict[int, dict[str, int]]:
+    """week -> manager_key -> power rank, from the season's published weekly rankings."""
+    out = {}
+    for (s, w), (_, ed) in R.week_files(editorial).items():
+        if s == season:
+            out[int(w)] = {lookup.get(str(t["manager"]).strip().lower(), t["manager"]): int(t.get("rank") or i + 1)
+                           for i, t in enumerate(ed.get("teams") or [])}
+    return out
+
+
 def games_table(ctx):
     return ctx.analysis.get("games")
 
@@ -176,6 +186,8 @@ def preview_analysis(season: int, matchups: list[dict], analysis: dict, from_wee
         return None
     prof = prof[prof["season"] == season].sort_values("seed")
     cs = comps[comps["season"] == season] if comps is not None else None
+    if cs is not None and "pool" in cs.columns:
+        cs = cs[cs["pool"].fillna("all") == "all"]
     teams = []
     for r in prof.to_dict("records"):
         mine = cs[cs["manager_key"] == r["manager_key"]].sort_values("rank") if cs is not None else []
@@ -235,6 +247,132 @@ def preview_results(season: int, games) -> list[dict]:
              "winner": x["team_a_key"] if x["team_a_result"] == "W" else x["team_b_key"]}
             for x in g.to_dict("records")]})
     return rounds
+
+
+def _phi(z: float) -> float:
+    from math import erf, sqrt
+    return 0.5 * (1 + erf(z / sqrt(2)))
+
+
+def late_round(model: dict, computed: dict, analysis: dict, snaps: dict, cfg_json: dict,
+               week_ranks: dict[int, dict[str, int]]) -> None:
+    """What a preview after the first round adds (Ethan, 2026-12-23), in place on `computed`:
+    round_index (0 = the first round), comps from the pool of earlier teams that got this far
+    (comps_pool "semis" or "final", from the live analysis: they read only finished seasons),
+    each team's last three games counting the playoff weeks already played (last3_live), its
+    title odds in the previous round's frozen preview (was_title), its trophy shelf (titles and
+    lost finals before this season), each matchup's seed history in this round, the possible
+    finals (semifinal round: each final's chance from the frozen odds, and the favorite's chance
+    in it from the final week's projections and volatility), and the road here (playoff odds
+    and power rank after each regular-season week). The first round gets round_index 0 only."""
+    import json
+    season = int(model["season"])
+    all_weeks = sorted(int(w) for w in computed.get("odds_source") or {})
+    k = all_weeks.index(computed["round_weeks"][0]) if computed["round_weeks"] and computed["round_weeks"][0] in all_weeks else 0
+    computed["round_index"] = k
+    if k == 0:
+        return
+    n = len(all_weeks)
+    week = all_weeks[k]
+    teams = computed["teams"]
+    by = {t["manager_key"]: t for t in teams}
+    pool = "final" if k == n - 1 else "semis" if k == n - 2 else None
+    comps, prof = analysis.get("playoff_comps"), analysis.get("playoff_profiles")
+    if pool and comps is not None and "pool" in comps.columns and prof is not None:
+        cs = comps[(comps["season"] == season) & (comps["pool"] == pool)].sort_values("rank")
+        pr = prof[prof["season"] == season].set_index("manager_key")
+        computed["comps_pool"] = pool
+        for t in teams:
+            mine = cs[cs["manager_key"] == t["manager_key"]]
+            t["comps"] = [{"season": int(c["comp_season"]), "manager_key": c["comp_manager_key"], "team": c["comp_team"],
+                           "seed": None if c["comp_seed"] is None or c["comp_seed"] != c["comp_seed"] else int(c["comp_seed"]),
+                           "record": c["comp_record"], "ppg": _num(c["comp_ppg"]), "similarity": int(c["similarity"]),
+                           "outcome": c["outcome"], "deep": bool(c["deep"]), "reasons": _loads(c["reasons"], []),
+                           "features": _loads(c["features"], {})} for c in mine.to_dict("records")]
+            rates = _loads(pr.loc[t["manager_key"], "pool_rates"], {}) if t["manager_key"] in pr.index and "pool_rates" in pr.columns else {}
+            t["comp_rate"] = rates.get(pool) or {}
+    games, ms = analysis.get("games"), analysis.get("manager_seasons")
+    if games is not None and len(games):
+        g = games[(games["season"] == season) & (games["week"] < week)]
+        for t in teams:
+            key = t["manager_key"]
+            mine = g[(g["team_a_key"] == key) | (g["team_b_key"] == key)].sort_values("week")
+            pts = [float(x.team_a_points if x.team_a_key == key else x.team_b_points) for x in mine.itertuples()][-3:]
+            weeks = [int(w) for w in mine["week"]][-3:]
+            t["last3_live"] = round(sum(pts) / len(pts), 2) if pts else None
+            t["last3_weeks"] = weeks
+    prev_label = (next((x for x in cfg_json.get("seasons") or [] if x["season"] == season), {}).get("rounds") or {}).get(str(all_weeks[k - 1]))
+    prev = snaps.get(f"{season}_playoff_{R.round_slug(prev_label)}.json") if prev_label else None
+    if prev:
+        was = {r["manager_key"]: r.get("odds_title") for r in (prev.get("tables") or {}).get("playoff_profiles") or [] if r.get("season") == season}
+        computed["was_round"] = prev_label
+        for t in teams:
+            t["was_title"] = was.get(t["manager_key"])
+    if ms is not None and len(ms):
+        past = ms[ms["season"] < season]
+        for t in teams:
+            mine = past[past["manager_key"] == t["manager_key"]].sort_values("season")
+            t["shelf"] = [{"season": int(x.season), "kind": "title" if bool(x.champion) else "final"}
+                          for x in mine.itertuples() if (bool(x.champion) if x.champion == x.champion else False)
+                          or (x.final_rank == 2)]
+    # seed history in this round, for fields of the same size
+    if games is not None and ms is not None and len(games):
+        po = games[games["is_playoff"].astype(bool) & (games["season"] < season)]
+        size = len(teams)
+        seed_of = ms.set_index(["season", "manager_key"])["playoff_seed"]
+        made = ms[ms["made_playoffs"].fillna(False).astype(bool)].groupby("season").size()
+        hist = {}
+        for s_, gs in po.groupby("season"):
+            if int(made.get(s_, 0)) != size:
+                continue
+            ws = sorted(gs["week"].unique())
+            if len(ws) == n:
+                hist[int(s_)] = gs[gs["week"] == ws[k]]
+        for m, x in zip(model["matchups"], computed["matchups"]):
+            if not x:
+                continue
+            sa, sb = m["higher_seed"]["seed"], m["lower_seed"]["seed"]
+            rows = []
+            for s_, gs in sorted(hist.items()):
+                for y in gs.itertuples():
+                    ka, kb = seed_of.get((s_, y.team_a_key)), seed_of.get((s_, y.team_b_key))
+                    if {ka, kb} == {sa, sb}:
+                        hp, lp = (y.team_a_points, y.team_b_points) if ka == sa else (y.team_b_points, y.team_a_points)
+                        rows.append({"season": s_, "higher": round(float(hp), 2), "lower": round(float(lp), 2)})
+            x["seed_history"] = {"since": min(hist) if hist else None, "games": rows, "round": k}
+    # possible finals
+    if k == n - 2 and len(model["matchups"]) == 2:
+        fw = str(all_weeks[-1])
+        sides = [[m["higher_seed"]["manager_key"], m["lower_seed"]["manager_key"]] for m in model["matchups"]]
+        finals = []
+        for a in sides[0]:
+            for b in sides[1]:
+                ta, tb = by.get(a), by.get(b)
+                if not ta or not tb:
+                    continue
+                pa, pb = (ta.get("proj") or {}).get(fw), (tb.get("proj") or {}).get(fw)
+                sa_, sb_ = max(ta.get("sd") or 1.0, 1.0), max(tb.get("sd") or 1.0, 1.0)
+                aw = _phi((pa - pb) / ((sa_ ** 2 + sb_ ** 2) ** 0.5)) if pa is not None and pb is not None else None
+                finals.append({"a": a, "b": b, "prob": round((ta.get("odds_final") or 0) * (tb.get("odds_final") or 0), 4),
+                               "a_win": round(aw, 4) if aw is not None else None})
+        computed["finals"] = finals
+    # the road here
+    po_odds = analysis.get("playoff_odds")
+    alive = [m[s]["manager_key"] for m in model["matchups"] for s in ("higher_seed", "lower_seed")]
+    road = {"weeks": [], "odds": {}, "ranks": {}}
+    if po_odds is not None and len(po_odds):
+        o = po_odds[po_odds["season"] == season]
+        road["weeks"] = sorted(int(w) for w in o["week"].unique())
+        for key in alive:
+            mine = o[o["manager_key"] == key].set_index("week")["odds"]
+            road["odds"][key] = [None if w not in mine.index else round(float(mine[w]), 1) for w in road["weeks"]]
+    rk_weeks = sorted(w for w in week_ranks)
+    if rk_weeks:
+        road["rank_weeks"] = rk_weeks
+        for key in alive:
+            road["ranks"][key] = [week_ranks[w].get(key) for w in rk_weeks]
+    road["of"] = len(next(iter(week_ranks.values()))) if week_ranks else None
+    computed["road"] = road
 
 
 def index_model(editorial: dict[str, dict]) -> dict:
@@ -354,6 +492,7 @@ class RankingsPublisher:
                                         round_week(ctx.config, season, model.get("round_label") or model.get("round") or ""))
             if computed is not None:
                 computed["results"] = preview_results(int(model["season"]), games_table(ctx))
+                late_round(model, computed, ctx.analysis, snaps, ctx.config, week_ranks(editorial, lookup, season))
                 model["analysis"] = computed
             outs.append(Output(model_path(name), model, PREVIEW_SCHEMA, VERSION))
         outs.append(Output(f"{LEGACY_DIR}/manifest.json", R.manifest(editorial)))

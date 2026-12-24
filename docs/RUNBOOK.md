@@ -140,3 +140,12 @@ Actions, Deploy, Run workflow with "Freeze the playoff preview"; to re-freeze a 
 in the Codespace (after `engine update`), then commit the snapshot. `build --verify` lists each
 preview as frozen or not.
 
+Later rounds (Ethan, 2026-12-23): a preview after the first round (its editorial file, for example
+`2026_playoff_semifinals.json`, with an `overview` and one blurb per matchup) also shows the Final
+Four with each team's change since the last frozen preview, the rounds already played in the
+bracket, the road here (playoff odds and power rank by week), the possible finals, and in each
+card a face-off, the path to the title and the comps from earlier teams that got as far
+(past semifinalists for the semis, past finalists for the final). The comps, the last three
+games and the trophy shelf come from finished games, so they are read from the live analysis;
+the odds stay frozen.
+
