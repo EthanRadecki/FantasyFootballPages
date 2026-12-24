@@ -122,7 +122,7 @@
    }
   },
   "analysis": {
-   "description": "computed by analytics.playoff_preview at build time: team profiles, comps, odds, each matchup's history, round results",
+   "description": "computed by analytics.playoff_preview at build time: team profiles, comps, odds, each matchup's history, round results; after the first round (round_index > 0) also comps_pool, was_round, finals and road (publish/pages/rankings.late_round)",
    "type": "object",
    "required": [
     "teams",

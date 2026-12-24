@@ -94,10 +94,10 @@ def test_analyze_covers_finished_and_live_seasons_point_in_time():
     assert abs(live["odds_title"].sum() - 1.0) < 1e-6
     assert all(json.loads(s) == {"7": "season", "8": "season"} for s in live["odds_source"])
     # comps come from earlier seasons only, three each, outcomes named by round
-    c = comps[comps["season"] == 2026]
+    c = comps[(comps["season"] == 2026) & (comps["pool"] == "all")]
     assert (c["comp_season"] < 2026).all() and c.groupby("manager_key").size().eq(3).all()
     assert set(c["outcome"]) <= {"Won title", "Lost final", "Lost semis", "Missed playoffs"}
-    c25 = comps[comps["season"] == 2025]
+    c25 = comps[(comps["season"] == 2025) & (comps["pool"] == "all")]
     assert (c25["comp_season"] == 2024).all()
     # the 2025 playoff record counts only games before 2025
     top25 = prof[(prof["season"] == 2025)].sort_values("seed").iloc[0]
@@ -105,6 +105,20 @@ def test_analyze_covers_finished_and_live_seasons_point_in_time():
     p = pairs[(pairs["season"] == 2026) & (pairs["higher_seed"] == 1) & (pairs["lower_seed"] == 4)].iloc[0]
     assert 0 < p["win_prob"] < 1
     assert p["higher_wins"] + p["lower_wins"] == len(json.loads(p["meetings"]))
+
+
+def test_later_rounds_compare_against_teams_that_got_as_far():
+    tables, results, keys = _league()
+    out = PP.analyze_playoff_preview(tables, results)
+    comps, prof = out["playoff_comps"], out["playoff_profiles"]
+    semis, final = PP.deep_runs(results["games"][results["games"]["is_playoff"].astype(bool)]).values()
+    for pool, reached in (("semis", semis), ("final", final)):
+        c = comps[(comps["season"] == 2026) & (comps["pool"] == pool)]
+        assert len(c) and all((int(s), k) in reached for s, k in zip(c["comp_season"], c["comp_manager_key"]))
+    assert set(comps[comps["pool"] == "final"]["outcome"]) <= {"Won title", "Lost final"}
+    rates = json.loads(prof[prof["season"] == 2026].iloc[0]["pool_rates"])
+    assert set(rates) == {"semis", "final"} and rates["final"]["n"] <= rates["final"]["size"]
+    assert rates["final"]["final"] == rates["final"]["n"]          # every finalist reached the final
 
 
 def test_projections_drive_the_round_when_every_team_has_one():
@@ -297,3 +311,49 @@ def test_same_as_week_keeps_the_frozen_value_once_its_week_is_played(tmp_path):
             {"season": 2026, "adjustments": json.dumps([{"week": 17, "player_id": 7, "points": pts}])}]}})
     assert R.remembered_overrides(tmp_path) == {(7, 2026, 17): 9.0}
     assert R.remembered_overrides(None) == {}
+
+
+def test_a_later_round_adds_comps_that_got_as_far_and_the_road_here():
+    from engine.publish.pages.rankings import late_round, freeze_tables
+    tables, results, keys = _league()
+    ms = results["manager_seasons"]
+    live = ms[ms["season"] == 2026].sort_values("playoff_seed")
+    s = {int(r.playoff_seed): r.manager_key for r in live.itertuples()}
+    before = {**results, **PP.analyze_playoff_preview(tables, results)}       # the first round's frozen preview
+    snaps = {"2026_playoff_semifinals.json": {"tables": freeze_tables(before, 2026)}}
+    extra = [{"season": 2026, "week": 7, "week_label": "Playoff Round 1", "is_playoff": True, "team_a_key": a,
+              "team_b_key": b, "team_a_points": 90.0, "team_b_points": 110.0, "team_a_result": "L", "team_b_result": "W",
+              "game_id": 900 + i} for i, (a, b) in enumerate(((s[1], s[4]), (s[3], s[2])))]
+    results["games"] = pd.concat([results["games"], pd.DataFrame(extra)], ignore_index=True)
+    analysis = {**results, **PP.analyze_playoff_preview(tables, results)}
+    model = {"season": 2026, "matchups": [{"higher_seed": {"manager_key": s[2], "seed": 2},
+                                           "lower_seed": {"manager_key": s[4], "seed": 4}}]}
+    computed = preview_analysis(2026, model["matchups"], analysis, from_week=8)
+    cfg = {"seasons": [{"season": 2026, "rounds": {"7": "Semifinals", "8": "Championship"}}]}
+    late_round(model, computed, analysis, snaps, cfg, {1: {s[2]: 3, s[4]: 1}, 2: {s[2]: 2, s[4]: 4}})
+    assert computed["round_index"] == 1 and computed["comps_pool"] == "final"
+    by = {t["manager_key"]: t for t in computed["teams"]}
+    assert all(c["outcome"] in ("Won title", "Lost final") for t in computed["teams"] for c in t["comps"])
+    assert by[s[4]]["last3_weeks"][-1] == 7 and by[s[4]]["last3_live"] is not None
+    assert by[s[2]]["was_title"] == before["playoff_profiles"].set_index(["season", "seed"]).loc[(2026, 2), "odds_title"]
+    assert all(set(x) == {"season", "kind"} for t in computed["teams"] for x in t["shelf"])
+    assert computed["matchups"][0]["seed_history"]["round"] == 1
+    assert computed["road"]["ranks"][s[4]] == [1, 4] and computed["road"]["of"] == 2
+
+
+def test_the_semifinal_round_lists_every_possible_final():
+    from engine.publish.pages.rankings import late_round
+    keys = ["m_%012d" % i for i in range(4)]
+    teams = [{"manager_key": k, "seed": i + 1, "odds_final": f, "proj": {"17": p}, "sd": 25.0}
+             for i, (k, f, p) in enumerate(zip(keys, (0.6, 0.7, 0.3, 0.4), (130.0, 120.0, 110.0, 100.0)))]
+    computed = {"teams": teams, "matchups": [None, None], "round_weeks": [16, 17],
+                "odds_source": {"15": "projection", "16": "projection", "17": "projection"}}
+    model = {"season": 2026, "matchups": [
+        {"higher_seed": {"manager_key": keys[0], "seed": 1}, "lower_seed": {"manager_key": keys[3], "seed": 4}},
+        {"higher_seed": {"manager_key": keys[1], "seed": 2}, "lower_seed": {"manager_key": keys[2], "seed": 3}}]}
+    late_round(model, computed, {}, {}, {"seasons": []}, {})
+    f = computed["finals"]
+    assert computed["round_index"] == 1 and len(f) == 4
+    assert abs(sum(x["prob"] for x in f) - 1.0) < 1e-9          # one final is played
+    top = next(x for x in f if x["a"] == keys[0] and x["b"] == keys[1])
+    assert top["prob"] == 0.42 and 0.5 < top["a_win"] < 1
